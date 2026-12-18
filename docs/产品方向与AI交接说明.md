@@ -1,0 +1,60 @@
+# 说客（NovelShell）产品方向与 AI 接手说明
+
+## 1. 产品目标
+
+说客是 NovelShell 项目的中文名，是 Android 小说站阅读壳。常见模板的站点通过受限 SiteProfile 适配：用户在规则解析页输入 HTTPS 站点/章节 URL（也可粘贴 HTML），显式调用配置好的 AI API，审核/复制 JSON 或导入设置并启用，然后在 WebView 浏览并按章节规则进入纯净阅读。优先覆盖同类型常见页面结构，不刻意适配罕见单站特例。
+
+Agent Skill 路径：`skills/novel-site-analysis/SKILL.md`。App 与 Skill 共用 SiteProfile v1/v2 合约；内置 ShuPage 继续使用 schema_version=1，不进入通用下载。Skill 不等于 Android 插件，也不接触 API 密钥。
+
+## 2. 当前用户流程与实现
+
+### AI 设置
+
+AI 设置支持 OpenAI-compatible Responses API 与 Chat Completions API 二选一、流式输出开关、推理强度默认/低/中/高。API 请求固定发送用户提供的 DSH User-Agent：`deepseek-harness/0.2.2-rc.5(+https://github.com/deepseek-ai/dsh) dsh-profile/desktop`；设置页的自定义请求头可覆盖 User-Agent。自定义头逐行 `Name: value`，禁止覆盖 Authorization、Content-Type、Accept、Host、Content-Length、连接控制等应用/传输头，限制总长 8,192 字符、最多 24 项、单值最多 2,048 字符并拒绝控制字符。密钥与自定义头分别使用 Android Keystore AES-GCM 密钥加密保存，API 服务错误回显会对这些值脱敏。Base URL 填 HTTPS API 根地址（可含 `/v1`，不填接口路径）；客户端按模式追加 `/responses` 或 `/chat/completions`。兼容服务的流式和 reasoning 字段支持不同，设置页需继续保留提示。API 地址、模型与选项保存在本机。
+
+顶部“站点”打开完整设置页，集中展示站点规则、AI API、下载摘要；自定义站点可设为当前、编辑、按上/下键排序、删除。内置 ShuPage 规则不可编辑或删除；编辑保存时保持列表位置及启用状态，若编辑的是当前规则则会更新当前配置。
+
+### 网址分析与规则导入
+
+完整规则生成必须提供 HTTPS 站点首页、一个章节页和同一本书且列有该章节的目录页；章节 HTML 和目录 HTML 可分别自动读取或手工粘贴。每份 HTML 样本最多 240,000 字符。自动取样只用 HTTPS、最多 3 次同 origin 重定向；按页面 charset 解码并正确处理 GBK，不运行样本脚本，不复用 WebView 登录态。动态脚本、验证码、登录墙或 HTML 不完整时提示用户另给有权提供的静态 HTML，不伪造 selector、不绕过访问限制。完整生成返回 schema_version=2，样本页类型必须是 chapter。
+
+完整生成后必须通过 SiteProfile 校验，并分别预览章节和目录；目录结果必须包含用户提供的章节链接。任一预览失败都不能保存该次生成结果。编辑或导入 JSON 后同样须审核。启用时用户确认精确 HTTPS origin；若运行时导航跨 origin，展示实际目标并由用户确认，不自动信任整个域。用户提供的示例站点只是形态参考，不代表已验证或已授权：`https://shu9999.com/`、`http://www.xbotaodz.info/`、`https://www.chinatnt.net/`、`https://www.bqg227.cc/`、`https://www.bqg5555.com/`、`https://www.xdianding.cc/`。HTTP-only 地址不符合合约，不得自动升级。
+
+### 下载设置
+
+“下载设置”支持并发 1–32（默认 3）、系统 SAF 选择 TXT 文件夹和“恢复默认”；默认输出 `Download/NovelShell`。Android 9 以下使用 SAF 目录时无需额外申请全盘写权限；默认旧系统路径仍需旧存储权限。更换目录影响新任务，现有断点保留其输出授权；旧 URI 无法访问时回退当前目录。完整章节已下载但 TXT 导出失败的任务保留在书架，可点击重试导出。
+
+## 3. SiteProfile v1/v2 合约
+
+规范：`site-profile.schema.json`；虚构示例：`examples/site-profile.json`。未知字段拒绝。v1 保持根键 `schema_version/site/book/catalog/chapter/sample`；既有存储 v1 配置仍可校验和读取，不静默丢弃。缺少 `download` 的旧配置视为下载关闭，编辑或重新生成 v2 才能启用通用下载。内置 ShuPage 保持 schema_version=1，其下载继续走 legacy 专用流程。
+
+- origin 只允许精确 HTTPS DNS origin，不允许凭据、通配、路径或隐式扩大；运行时的跳转链接须被当前 allowlist 覆盖。
+- selector 只允许受限 tag、`#id`、`.class`、简单复合和空格后代选择器；不允许任意 JS、属性 selector、伪类、XPath、正则或执行内容。章节 `title/content` 必须非空；`paragraph` 可空，空值表示使用整个 content 容器并保留 `<br>`/块文本分隔。
+- v2 必须含 `download={enabled:boolean,catalog_url:selector,max_catalog_pages:1..200,max_chapters:1..20000}`，且 `sample.page_type=chapter`。启用下载要求非空 `catalog.item/title/url` 和 `chapter.title/content`。
+- `book.catalog_url` 仍是书籍页的目录链接 selector；`download.catalog_url` 是从当前书页/章节页整页查找该书目录链接的 selector，可空表示用户从目录页开始，不能固化样本书的目录 URL。selector 未命中时 App 只尝试少量精确的“查看更多章节 / 全部章节 / 完整目录”链接文案，不替代真实样本验证。目录 `container` 页面级，`item` 在 container 内，item 的 `title/url` 相对 item，且允许 selector 命中 item 自身；`next_page` 页面级，只表示目录翻页。章节 `paragraph` 相对 `content`。
+- 章节纯净阅读实际使用 chapter title/content/paragraph/previous/next。HTML 样本预览和通用解析由 jsoup 对静态 HTML 做有界非执行解析，不等价于浏览器 DOM，也不运行脚本；必须把差异和失败显示为限制，不宣称浏览器级验证。
+
+## 4. 当前支持范围与安全限制
+
+- 自定义 SiteProfile 支持 WebView 同 origin 浏览与基于章节规则的纯净阅读/前后章导航。完整生成需要首页、章节样本和对应目录样本；不能用单个首页样本推断正文规则。
+- v2 通用下载只处理普通静态 HTML，支持目录分页、去重、并发 1–32、暂停续传及 SAF 文件夹；目录入口最多跟随 5 次，并在已读取同源候选页中选择目录条目较多者。章节续页只合并同 origin/路径/查询/扩展名及数字章节 ID 下按 `_2`、`_3` 连续编号的页面，跳号、循环和续页跳转不匹配会让该章失败而不保存半章。旧下载引擎断点不续传；确认后可删除断点并重下，既有 TXT 不修改。动态脚本、登录或访问限制不支持，且不会绕过。读取仍受 Profile allowlist、目录页数和章节数上限约束。
+- 内置 ShuPage 的整本 TXT 下载继续使用旧 DOM/同源 JS bridge（`window.book`、`window.book_data.chapter_list`、`.all_site_list tr`、`.entry-content` 等），仅适用于 builtin profile。bridge 的 run id 可被当前站点脚本观察；若站点自身脚本被恶意控制，可能伪造目录/章节回调。不得声称其能防御已被攻陷的受信站点。API 密钥不进入网页。
+- 阅读 WebView 会加载用户信任站点本身；外链脚本/资源仍可能被页面加载，不能把 WebView 说成资源沙箱。
+- 目标 APK 尚需在实体设备验证 WebView、Android Keystore、文件夹持久授权、恢复默认与下载/续传流程；当前构建环境没有可用 ADB/模拟器。任何 Profile 示例均只说明合约格式，不声称真实站点通过验证。
+
+## 5. ShuPage 基线与来源
+
+ShuPage 上游：`https://github.com/osnxdjek/ShuPage`，已核实 MIT 许可和 2026 年版权声明。基线代码保留在 `app/`，`LICENSE` 与 `NOTICE.md` 应随分发保留。其固定 DOM/JS bridge 是 ShuPage 站点专用，不是通用书源标准；AI 规则必须始终作为数据而非 JavaScript。
+
+## 6. 构建与发布
+
+`bash build.sh` 手工使用 API 23、Build Tools 29.0.3、Java 8 字节码、aapt、D8、zipalign、apksigner 构建。当前 APK 显示名称为“说客”，项目英文名为 NovelShell，版本 1.3（versionCode 4），默认产物 `build/NovelShell.apk`；本地随机签名 keystore 与密码保存在被忽略的 `build/`，非可移交发布证书。发布源码 ZIP 要排除 `build/`、APK、keystore、签名密码、缓存及任何本地 API 配置/凭据，同时保留 `LICENSE`、`NOTICE.md`、README、Skill、Schema、示例、Android 源码及 Python 原型/文档。
+
+## 7. 上游参考
+
+- [ShuPage 项目页](https://github.com/osnxdjek/ShuPage)
+- [ShuPage README](https://raw.githubusercontent.com/osnxdjek/ShuPage/main/README.md)
+- [ShuPage 工作日志](https://raw.githubusercontent.com/osnxdjek/ShuPage/main/WORK_LOG.md)
+- [ShuPage MainActivity.java](https://raw.githubusercontent.com/osnxdjek/ShuPage/main/app/src/main/java/com/shu9999/reader/MainActivity.java)
+- [ShuPage DownloadCheckpointStore.java](https://raw.githubusercontent.com/osnxdjek/ShuPage/main/app/src/main/java/com/shu9999/reader/DownloadCheckpointStore.java)
+- [ShuPage 当前仓库树](https://api.github.com/repos/osnxdjek/ShuPage/git/trees/main?recursive=1)
