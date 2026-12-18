@@ -73,12 +73,15 @@ if [[ "$MODE" == "test" ]]; then
         "$ROOT/app/src/main/java/com/shu9999/reader/HtmlProfileExtractor.java" \
         "$ROOT/app/src/main/java/com/shu9999/reader/SiteHttpClient.java" \
         "$ROOT/app/src/main/java/com/shu9999/reader/SafeHtmlPreview.java" \
-        "$ROOT/app/src/main/java/com/shu9999/reader/DownloadCheckpointStore.java" \
-        "$ROOT/app/src/main/java/com/shu9999/reader/ProfileDownloadTask.java" \
-        "$ROOT/tests/html-engine/HtmlEngineTest.java" \
-        "$ROOT/tests/ProfileDownloadTaskTest.java"
+         "$ROOT/app/src/main/java/com/shu9999/reader/DownloadCheckpointStore.java" \
+         "$ROOT/app/src/main/java/com/shu9999/reader/ProfileDownloadTask.java" \
+         "$ROOT/app/src/main/java/com/shu9999/reader/AnalysisHistoryStore.java" \
+         "$ROOT/tests/html-engine/HtmlEngineTest.java" \
+         "$ROOT/tests/ProfileDownloadTaskTest.java" \
+         "$ROOT/tests/AnalysisHistoryStoreTest.java"
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.HtmlEngineTest
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.ProfileDownloadTaskTest
+    java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.AnalysisHistoryStoreTest
     exit 0
 fi
 
@@ -110,8 +113,8 @@ mkdir -p "$GEN_DIR" "$CLASS_DIR" "$DEX_DIR"
     -I "$ANDROID_JAR" \
     --min-sdk-version 23 \
     --target-sdk-version 28 \
-    --version-code 5 \
-    --version-name 1.0.0 \
+    --version-code 6 \
+    --version-name 1.1.0 \
     -F "$UNSIGNED_APK"
 
 shopt -s globstar nullglob

@@ -1,15 +1,16 @@
 # 说客（NovelShell）
 
-说客是 NovelShell 项目的中文名。它是一款 Android 小说站阅读壳，支持用 AI 生成/审核版本化的 SiteProfile，并附带可供外部 Agent 使用的小说站分析 Skill。规则只包含受限 CSS selector 数据；不会执行 AI 生成脚本。旧 Python 网页规则原型与交接资料仍保留在仓库中，不是 Android 客户端。
+说客是 NovelShell 项目的中文名。它是一款 Android 小说站阅读壳，支持用 AI 生成/审核版本化的 SiteProfile，并附带可供外部 Agent 使用的小说站分析 Skill。规则只包含受限 CSS selector 数据；不会执行 AI 生成脚本。旧 Python 网页规则原型和临时审核资料属于历史工作材料，不包含在 Android 发布源码包中。
 
 ## 功能与当前范围
 
-- Android App：显示名称“说客”，包名 `com.novelshell.reader`，首次公开发布版本 1.0.0（versionCode 5），最低 API 23，目标 API 28。保留 versionCode 单调递增以便覆盖此前已交付的测试版；项目英文名、包名和技术目录仍为 NovelShell。
+- Android App：显示名称“说客”，包名 `com.novelshell.reader`，当前版本 1.1.0（versionCode 6），最低 API 23，目标 API 28。保留 versionCode 单调递增以便覆盖此前已交付的版本；项目英文名、包名和技术目录仍为 NovelShell。
 - App 图标为独立的扇贝图案，与 ShuPage 的书本图标区分。
 - 可浏览用户选定的精确 HTTPS origin；导入或分析生成 SiteProfile 后，必须由用户明确确认 origin 才启用。外部资源可能仍由 WebView 页面加载，WebView 不等同于资源沙箱。
 - 规则解析页可生成完整阅读/下载规则，须提供站点首页、一个章节页和同一本书且包含该章节链接的目录页。样本 URL 可自动读取或粘贴 HTML，每份 HTML 最多 240,000 字符；自动读取仅用 HTTPS、最多跟随 3 次同 origin 重定向，不运行样本脚本、不使用登录态，并按页面 charset 正确解码（含 GBK）。动态脚本页、验证码或受访问限制页面可能需要用户另给可用样本。
 - AI API 设置支持 OpenAI-compatible Responses 或 Chat Completions、流式输出开关、推理强度（默认/低/中/高）、固定 User-Agent 与可选自定义请求头。API 地址、模型及选项保存在本机；密钥和自定义请求头由 Android Keystore AES-GCM 加密。自定义头逐行填写 `Name: value`，不能覆盖应用管理的 Authorization、Content-Type、Accept 等头；连通性测试只发送小型测试请求，只有用户主动分析时才发送 HTML 样本。
 - 点击顶部“站点”直接打开完整设置页：站点规则支持启用、编辑、上/下移动、删除；内置 ShuPage 规则不可编辑/删除。页面也提供 AI API 与下载设置入口和配置摘要。
+- 站点规则设置提供“解析历史”：每次发起完整 AI 分析前，本机保存用户填写的名称、首页/章节/目录 URL 与可选 HTML；成功结果的 SiteProfile JSON 与实际用于验证的章节/目录 HTML 样本，会在审核页打开前以本机私有文件持久化。关闭或取消审核不丢结果，可直接从历史重新审核已存 JSON（不再调用 AI），或恢复原输入重新解析；支持全选/全不选和批量删除。最多保留最近 30 条；历史仅存应用私有目录，不包含 API 密钥或请求头。
 - 自定义 Profile v1/v2 均支持同源浏览和基于章节规则的纯净阅读、上一章/下一章；v1 旧配置继续读取，缺少下载字段时视为未启用下载，需编辑或重新生成 v2 才能开启。v2 下载需有章节样本及 `chapter.title/content`；段落选择器 `chapter.paragraph` 可为空，表示提取整个正文容器。
 - v2 通用下载使用静态 HTML 和 Profile 规则，支持目录分页、去重、1–32 并发、暂停续传及 SAF 输出；受 `download.max_catalog_pages` 与 `download.max_chapters` 上限约束。导出失败的任务会保留在书架供重试。动态脚本生成的目录/正文、登录或访问限制页面不支持，也不会绕过。旧版 ShuPage 下载继续使用其专用 DOM/JS bridge；该桥仍假设可信站点未被恶意篡改，不能宣称对受控 origin 内任意脚本安全。
 - 书籍详情页可能只展示最近章节预览。下载器先使用 `download.catalog_url` 或 `book.catalog_url` 查找完整目录；若旧规则的链接 selector 未命中，会尝试少量精确的“查看更多章节 / 全部章节 / 完整目录”链接文案。入口最多跟随 5 次，并选择抽取条目最多的同源页面，再按 `catalog.next_page` 翻页；超出目录上限不会当作完整目录成功。目录规则仍须用实际完整目录样本验证。所有允许页面均提供底部下载入口；入口缺失或操作失败通常表示 Profile 没有提取到可用目录。
@@ -37,4 +38,4 @@ bash build.sh
 
 ## 仓库与许可
 
-[`LICENSE`](LICENSE) 与 [`NOTICE.md`](NOTICE.md) 保留 MIT 许可及 ShuPage 基线来源信息。上传源码时不要包含 `build/`、APK、keystore、签名密码、`api-config.local.json` 或个人 API 凭据；`.gitignore` 已忽略常见构建与本地密钥文件。
+[`LICENSE`](LICENSE) 与 [`NOTICE.md`](NOTICE.md) 保留 MIT 许可及 ShuPage 基线来源信息。Git 提交用源码 ZIP 以仓库根目录为 ZIP 根，解压后可直接复制/合并到本地克隆仓库，再用 Git 检查和提交；不含外层项目/工作区目录，也不含 `.git`。归档仅包含 Android App 源码/资源、构建脚本、协议与示例、测试、Skill、必要项目文档及许可证；不包含旧 Python 原型、临时审核材料、工作日志、`build/`、APK、keystore、签名密码、`api-config.local.json` 或个人 API 凭据。`.gitignore` 已忽略常见构建与本地密钥文件。
