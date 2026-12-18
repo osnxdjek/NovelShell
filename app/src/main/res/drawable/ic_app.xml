@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#1B3035" android:pathData="M24,2A22,22 0,1 0,24 46A22,22 0,1 0,24 2" />
+    <!-- Fan shell silhouette, intentionally distinct from the ShuPage book mark. -->
+    <path android:fillColor="#E9BD70"
+        android:pathData="M24,8.5C17.7,10.2 12.6,15.1 10.6,21.2C8.4,27.9 12.1,34.2 18.1,38.4C20,35.9 22,33.8 24,31.8C26,33.8 28,35.9 29.9,38.4C35.9,34.2 39.6,27.9 37.4,21.2C35.4,15.1 30.3,10.2 24,8.5Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#1B3035"
+        android:strokeWidth="1.15" android:strokeLineCap="round"
+        android:pathData="M24,37L12.8,21.4M24,37L18,13.8M24,37L24,10M24,37L30,13.8M24,37L35.2,21.4" />
+    <path android:fillColor="#F5D99A" android:pathData="M24,34.5A2,2 0,1 0,24 38.5A2,2 0,1 0,24 34.5" />
+</vector>
