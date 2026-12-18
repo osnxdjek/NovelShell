@@ -1,7 +1,0 @@
-{
-  "base_url": "https://api.example/v1",
-  "api_key": "PASTE_API_KEY_HERE",
-  "model": "YOUR_MODEL_NAME",
-  "temperature": 0.1,
-  "max_output_tokens": 1200
-}

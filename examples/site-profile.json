@@ -1,9 +1,0 @@
-{
-  "schema_version": 2,
-  "site": {"name": "示例小说站（虚构）", "home_url": "https://novel.example/", "allowed_origins": ["https://novel.example"]},
-  "book": {"title": "h1.book-title", "author": ".book-author", "description": ".book-intro", "catalog_url": "a.chapter-catalog"},
-  "catalog": {"container": ".chapter-list", "item": "a", "title": "a", "url": "a", "next_page": ".pagination .next"},
-  "chapter": {"title": "h1.chapter-title", "content": ".entry-content", "paragraph": "", "previous": "a.previous", "next": "a.next", "exclude": [".advertisement", ".chapter-navigation"]},
-  "sample": {"page_url": "https://novel.example/chapter/1", "page_type": "chapter"},
-  "download": {"enabled": true, "catalog_url": ".book-info a.catalog", "max_catalog_pages": 100, "max_chapters": 20000}
-}

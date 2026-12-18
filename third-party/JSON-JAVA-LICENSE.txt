@@ -1,8 +1,0 @@
-JSON-java (org.json:json:20240303)
-
-The published Maven POM declares the license as “Public Domain”. The upstream
-license notice and source are available at:
-https://github.com/stleary/JSON-java/blob/20240303/LICENSE
-
-This dependency is included only in the local JVM test classpath. Android provides
-its own org.json implementation to the application at runtime.
