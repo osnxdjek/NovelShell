@@ -4,10 +4,11 @@
 
 ## 功能与当前范围
 
-- Android App：显示名称“说客”，包名 `com.novelshell.reader`，当前版本 1.1.2（versionCode 8），最低 API 23，目标 API 28。保留 versionCode 单调递增以便覆盖此前已交付的版本；项目英文名、包名和技术目录仍为 NovelShell。
+- Android App：显示名称“说客”，包名 `com.novelshell.reader`，当前版本 1.2.0（versionCode 9），最低 API 23，目标 API 28。保留 versionCode 单调递增以便覆盖此前已交付的版本；项目英文名、包名和技术目录仍为 NovelShell。
 - App 图标为独立的扇贝图案，与 ShuPage 的书本图标区分。
 - 可浏览用户选定的精确 HTTPS origin；导入或分析生成 SiteProfile 后，必须由用户明确确认 origin 才启用。外部资源可能仍由 WebView 页面加载，WebView 不等同于资源沙箱。
 - 运行时跨 origin 跳转不会弹出遮挡网页的对话框；授权提示固定显示在网页下方横条，出现时只压缩 WebView 可视高度，不覆盖网页，因此仍可翻动、点击和继续站内操作。GET 可授权后继续打开；表单提交需授权后回原页重新提交。
+- 1.2.0 起浏览器提供保守广告拦截：只按精确广告主机、有限路径/查询规则拦截资源和已知广告跳转；普通第三方资源、正文、站内导航和下载不走广告规则。取消未知外部跳转后，可记住该 HTTPS origin 并在下次静默拦截；设置页可关闭拦截或清除记忆。广告规则不进入 SiteProfile，也不执行 JavaScript 或检查响应正文。
 - 规则解析页可生成完整阅读/下载规则，须提供站点首页、一个章节页和同一本书且包含该章节链接的目录页。样本 URL 可自动读取或粘贴 HTML，每份 HTML 最多 240,000 字符；自动读取仅用 HTTPS、最多跟随 3 次同 origin 重定向，不运行样本脚本、不使用登录态，并按页面 charset 正确解码（含 GBK）。动态脚本页、验证码或受访问限制页面可能需要用户另给可用样本。
 - AI API 设置支持 OpenAI-compatible Responses 或 Chat Completions、流式输出开关、推理强度（默认/低/中/高）、固定 User-Agent 与可选自定义请求头。API 地址、模型及选项保存在本机；密钥和自定义请求头由 Android Keystore AES-GCM 加密。自定义头逐行填写 `Name: value`，不能覆盖应用管理的 Authorization、Content-Type、Accept 等头；连通性测试只发送小型测试请求，只有用户主动分析时才发送 HTML 样本。
 - 点击顶部“站点”直接打开完整设置页：站点规则支持启用、编辑、上/下移动、删除；内置 ShuPage 规则不可编辑/删除。页面也提供 AI API 与下载设置入口和配置摘要。
@@ -33,7 +34,7 @@
 bash build.sh
 ```
 
-脚本手工调用 aapt、javac、D8、zipalign 和 apksigner，生成 `build/NovelShell.apk`；若 `/sdcard/Download/DSH-Go` 存在，则按版本复制为 `/sdcard/Download/DSH-Go/NovelShell/NovelShell-v1.1.2.apk`。源码包和 Skill 交付文件也使用 `NovelShell-source-v<版本>.zip`、`novel-site-analysis-SKILL-v<版本>.md` 命名。随机签名密码和本地 keystore 存在被忽略的 `build/`；此签名用于本地测试，不是可移交/Play 发布证书。需要同一证书更新时，请自行安全保存密钥与密码。可用 `NOVELSHELL_VERSION_NAME`、`NOVELSHELL_VERSION_CODE`、`NOVELSHELL_KEYSTORE`、`NOVELSHELL_KEY_ALIAS`、`NOVELSHELL_KEYSTORE_PASSWORD` 和 `NOVELSHELL_DELIVERY_DIR` 覆盖默认值。
+脚本手工调用 aapt、javac、D8、zipalign 和 apksigner，生成 `build/NovelShell.apk`；若 `/sdcard/Download/DSH-Go` 存在，则按版本复制为 `/sdcard/Download/DSH-Go/NovelShell/NovelShell-v1.2.0.apk`。源码包和 Skill 交付文件也使用 `NovelShell-source-v<版本>.zip`、`novel-site-analysis-SKILL-v<版本>.md` 命名。随机签名密码和本地 keystore 存在被忽略的 `build/`；此签名用于本地测试，不是可移交/Play 发布证书。需要同一证书更新时，请自行安全保存密钥与密码。可用 `NOVELSHELL_VERSION_NAME`、`NOVELSHELL_VERSION_CODE`、`NOVELSHELL_KEYSTORE`、`NOVELSHELL_KEY_ALIAS`、`NOVELSHELL_KEYSTORE_PASSWORD` 和 `NOVELSHELL_DELIVERY_DIR` 覆盖默认值。
 
 构建/签名通过不代表完成实体设备验证。当前环境没有可用 ADB/模拟器；首次使用仍需在目标设备验证 WebView、Keystore、SAF 及目录授权。
 

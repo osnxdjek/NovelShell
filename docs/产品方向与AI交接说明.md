@@ -42,6 +42,7 @@ AI 设置支持 OpenAI-compatible Responses API 与 Chat Completions API 二选�
 - v2 通用下载只处理普通静态 HTML，支持目录分页、去重、并发 1–32、暂停续传及 SAF 文件夹；目录入口最多跟随 5 次，并在已读取同源候选页中选择目录条目较多者。章节续页只合并同 origin/路径/查询/扩展名及数字章节 ID 下按 `_2`、`_3` 连续编号的页面，跳号、循环和续页跳转不匹配会让该章失败而不保存半章。旧下载引擎断点不续传；确认后可删除断点并重下，既有 TXT 不修改。动态脚本、登录或访问限制不支持，且不会绕过。读取仍受 Profile allowlist、目录页数和章节数上限约束。
 - 内置 ShuPage 的整本 TXT 下载继续使用旧 DOM/同源 JS bridge（`window.book`、`window.book_data.chapter_list`、`.all_site_list tr`、`.entry-content` 等），仅适用于 builtin profile。bridge 的 run id 可被当前站点脚本观察；若站点自身脚本被恶意控制，可能伪造目录/章节回调。不得声称其能防御已被攻陷的受信站点。API 密钥不进入网页。
 - 阅读 WebView 会加载用户信任站点本身；外链脚本/资源仍可能被页面加载，不能把 WebView 说成资源沙箱。
+- 1.2.0 起浏览器有独立的保守广告拦截层：`AdBlockPolicy` 只读取 URL 元数据，按精确广告主机、有限路径/查询键和用户取消后记住的 exact HTTPS origin 拦截资源/广告跳转；普通第三方资源、正文、站内导航与下载保持原流程。设置页可开关并清除记忆；未知外站仍先走底部授权横条，广告规则不写入 SiteProfile，不执行脚本或读取响应正文。
 - 目标 APK 尚需在实体设备验证 WebView、Android Keystore、文件夹持久授权、恢复默认与下载/续传流程；当前构建环境没有可用 ADB/模拟器。任何 Profile 示例均只说明合约格式，不声称真实站点通过验证。
 
 ## 5. ShuPage 基线与来源
@@ -50,7 +51,7 @@ ShuPage 上游：`https://github.com/osnxdjek/ShuPage`，已核实 MIT 许可和
 
 ## 6. 构建与发布
 
-`bash build.sh` 手工使用 API 23、Build Tools 29.0.3、Java 8 字节码、aapt、D8、zipalign、apksigner 构建。当前 Android App 版本为 1.1.2（versionCode 8），显示名称为“说客”，项目英文名为 NovelShell，App 图标为独立扇贝图案，默认构建产物 `build/NovelShell.apk`，交付 APK 按 `NovelShell-v1.1.2.apk` 命名。versionCode 继续递增，以兼容覆盖此前已交付的版本。本地随机签名 keystore 与密码保存在被忽略的 `build/`，非可移交发布证书。Git 提交用源码 ZIP 的 ZIP 根就是仓库根，不含外层目录或 `.git`，解压到本地克隆后可检查并提交；仅保留 Android 源码/资源、构建脚本、测试、SiteProfile 协议与示例、Skill、必要的产品说明和第三方许可证，排除旧 Python 原型、临时审核材料、历史工作日志、`build/`、APK、缓存、密钥及任何本地 API 配置/凭据。源码包与 Skill 分别按 `NovelShell-source-v1.1.2.zip`、`novel-site-analysis-SKILL-v1.1.2.md` 命名。
+`bash build.sh` 手工使用 API 23、Build Tools 29.0.3、Java 8 字节码、aapt、D8、zipalign、apksigner 构建。当前 Android App 版本为 1.2.0（versionCode 9），显示名称为“说客”，项目英文名为 NovelShell，App 图标为独立扇贝图案，默认构建产物 `build/NovelShell.apk`，交付 APK 按 `NovelShell-v1.2.0.apk` 命名。versionCode 继续递增，以兼容覆盖此前已交付的版本。本地随机签名 keystore 与密码保存在被忽略的 `build/`，非可移交发布证书。Git 提交用源码 ZIP 的 ZIP 根就是仓库根，不含外层目录或 `.git`，解压到本地克隆后可检查并提交；仅保留 Android 源码/资源、构建脚本、测试、SiteProfile 协议与示例、Skill、必要的产品说明和第三方许可证，排除旧 Python 原型、临时审核材料、历史工作日志、`build/`、APK、缓存、密钥及任何本地 API 配置/凭据。源码包与 Skill 分别按 `NovelShell-source-v1.2.0.zip`、`novel-site-analysis-SKILL-v1.2.0.md` 命名。
 
 ## 7. 上游参考
 

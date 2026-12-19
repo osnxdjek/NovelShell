@@ -94,6 +94,9 @@ public final class MainActivity extends Activity {
     private static final int MAX_CHAPTERS = 20000;
     private static final int DEFAULT_DOWNLOAD_CONCURRENCY = 3;
     private static final int MAX_CATALOG_JSON_CHARS = 2000000;
+    private static final String PREF_ADBLOCK_ENABLED = "adblock_enabled";
+    private static final String PREF_ADBLOCK_CANCELLED_ORIGINS = "adblock_cancelled_origins";
+    private static final int MAX_ADBLOCK_CANCELLED_ORIGINS = 16;
 
     private static final int INK = Color.rgb(30, 47, 51);
     private static final int MUTED = Color.rgb(113, 125, 123);
@@ -103,6 +106,7 @@ public final class MainActivity extends Activity {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Object outputLock = new Object();
+    private final Object adBlockLock = new Object();
     private SharedPreferences preferences;
     private JSONObject activeProfile;
     private ProfileDownloadTask profileDownloadTask;
@@ -432,6 +436,34 @@ public final class MainActivity extends Activity {
         LinearLayout downloadRow = new LinearLayout(this);
         addSettingsAction(downloadRow, "下载设置", this::showDownloadSettingsDialog, false);
         downloadCard.addView(downloadRow);
+
+        addSettingsSectionHeader(content, "广告拦截", "只按精确 URL 规则处理浏览器广告跳转与资源");
+        LinearLayout adCard = settingsCard(content);
+        boolean adEnabled = adBlockEnabled();
+        Set<String> cancelledOrigins = blockedAdOrigins();
+        adCard.addView(text(adEnabled ? "已开启广告拦截" : "已关闭广告拦截", 13, INK, true));
+        TextView adNote = text("不会改动正文、站内导航或下载解析；取消外部跳转后会记住该 HTTPS origin，后续静默拦截。", 12, MUTED, false);
+        adNote.setPadding(0, dp(6), 0, dp(8));
+        adCard.addView(adNote);
+        if (!cancelledOrigins.isEmpty()) {
+            TextView origins = text("已记住并拦截 " + cancelledOrigins.size() + " 个取消过的 origin", 11, MUTED, false);
+            origins.setPadding(0, 0, 0, dp(8));
+            adCard.addView(origins);
+        }
+        LinearLayout adRow = new LinearLayout(this);
+        addSettingsAction(adRow, adEnabled ? "关闭拦截" : "开启拦截", () -> {
+            setAdBlockEnabled(!adBlockEnabled());
+            refreshSettingsPage();
+            toast(adBlockEnabled() ? "广告拦截已开启" : "广告拦截已关闭");
+        }, false);
+        if (!cancelledOrigins.isEmpty()) {
+            addSettingsAction(adRow, "清除记住的域名", () -> {
+                clearBlockedAdOrigins();
+                refreshSettingsPage();
+                toast("已清除广告跳转记忆");
+            }, false);
+        }
+        adCard.addView(adRow);
     }
 
     private AnalysisHistoryStore analysisHistoryStore() {
@@ -770,6 +802,50 @@ public final class MainActivity extends Activity {
 
     private SharedPreferences downloadSettings() {
         return getSharedPreferences("novelshell_download_settings", MODE_PRIVATE);
+    }
+
+    private boolean adBlockEnabled() {
+        return preferences != null && preferences.getBoolean(PREF_ADBLOCK_ENABLED, true);
+    }
+
+    private void setAdBlockEnabled(boolean enabled) {
+        if (preferences != null) preferences.edit().putBoolean(PREF_ADBLOCK_ENABLED, enabled).apply();
+    }
+
+    private Set<String> blockedAdOrigins() {
+        synchronized (adBlockLock) {
+            Set<String> saved = preferences == null ? null
+                    : preferences.getStringSet(PREF_ADBLOCK_CANCELLED_ORIGINS, null);
+            return saved == null ? new HashSet<>() : new HashSet<>(saved);
+        }
+    }
+
+    private void rememberBlockedAdOrigin(String origin) {
+        if (TextUtils.isEmpty(origin) || preferences == null) return;
+        synchronized (adBlockLock) {
+            Set<String> origins = blockedAdOrigins();
+            origins.add(origin);
+            while (origins.size() > MAX_ADBLOCK_CANCELLED_ORIGINS) {
+                origins.remove(origins.iterator().next());
+            }
+            preferences.edit().putStringSet(PREF_ADBLOCK_CANCELLED_ORIGINS, origins).apply();
+        }
+    }
+
+    private void forgetBlockedAdOrigin(String origin) {
+        if (TextUtils.isEmpty(origin) || preferences == null) return;
+        synchronized (adBlockLock) {
+            Set<String> origins = blockedAdOrigins();
+            if (!origins.remove(origin)) return;
+            preferences.edit().putStringSet(PREF_ADBLOCK_CANCELLED_ORIGINS, origins).apply();
+        }
+    }
+
+    private void clearBlockedAdOrigins() {
+        if (preferences == null) return;
+        synchronized (adBlockLock) {
+            preferences.edit().remove(PREF_ADBLOCK_CANCELLED_ORIGINS).apply();
+        }
     }
 
     private int downloadConcurrency() {
@@ -1847,9 +1923,29 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= 21) CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false);
 
-        browser.setBackgroundColor(PAPER);
-        browser.setOnScrollChangeListener((View view, int x, int y, int oldX, int oldY) -> updateBrowserRail());
-        browser.setWebViewClient(new WebViewClient() {
+         browser.setBackgroundColor(PAPER);
+         browser.setOnScrollChangeListener((View view, int x, int y, int oldX, int oldY) -> updateBrowserRail());
+         browser.setWebViewClient(new WebViewClient() {
+            // Keep this policy on URL metadata only; no page JavaScript or response body is inspected.
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (request == null || request.getUrl() == null || request.isForMainFrame()) return null;
+                String target = request.getUrl().toString();
+                return shouldBlockBrowserResource(target) ? emptyBrowserResponse() : null;
+            }
+
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
+                // API 23 has no isForMainFrame flag.  Navigation callbacks handle main documents;
+                // in the ambiguous overload only block high-confidence ad hosts, remembered origins,
+                // or the exact observed same-site script directory; never apply generic path rules to
+                // an arbitrary main document.
+                if (url == null || url.equals(view.getUrl())) return null;
+                String origin = AdBlockPolicy.canonicalOrigin(url);
+                if (!AdBlockPolicy.isKnownAdHost(url) && !AdBlockPolicy.isObservedAdResource(url)
+                        && (origin == null || !blockedAdOrigins().contains(origin))) return null;
+                return shouldBlockBrowserResource(url) ? emptyBrowserResponse() : null;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return handleNavigation(url);
@@ -1857,20 +1953,29 @@ public final class MainActivity extends Activity {
 
             // WebResourceRequest overload is available at runtime on API 24+; omit @Override for API 23 compilation.
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (request == null || request.getUrl() == null) return true;
-                String target = request.getUrl().toString();
-                if (!request.isForMainFrame()) return !isSiteUrl(target);
-                String scheme = request.getUrl().getScheme();
-                if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
-                    return handleNavigation(target);
-                }
-                if (isSiteUrl(target)) return false;
-                promptNavigationTrust(target, "GET".equalsIgnoreCase(request.getMethod()));
-                return true;
-            }
+                 if (request == null || request.getUrl() == null) return true;
+                 String target = request.getUrl().toString();
+                 if (!request.isForMainFrame()) return false;
+                 String scheme = request.getUrl().getScheme();
+                 if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                     return handleNavigation(target);
+                 }
+                 if (shouldBlockBrowserNavigation(target)) {
+                     blockBrowserNavigation(target);
+                     return true;
+                 }
+                 if (isSiteUrl(target)) return false;
+                 promptNavigationTrust(target, "GET".equalsIgnoreCase(request.getMethod()));
+                 return true;
+             }
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (shouldBlockBrowserNavigation(url)) {
+                    view.stopLoading();
+                    blockBrowserNavigation(url);
+                    return;
+                }
                 if (!isSiteUrl(url)) {
                     view.stopLoading();
                     progressBar.setVisibility(View.INVISIBLE);
@@ -2036,6 +2141,10 @@ public final class MainActivity extends Activity {
         Uri uri = Uri.parse(url);
         String scheme = uri.getScheme();
         if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+            if (shouldBlockBrowserNavigation(url)) {
+                blockBrowserNavigation(url);
+                return true;
+            }
             if (isSiteUrl(url)) return false;
             promptNavigationTrust(url, true);
             return true;
@@ -2088,8 +2197,12 @@ public final class MainActivity extends Activity {
 
     private void cancelNavigationTrust() {
         String restoreUrl = pendingNavigationRestoreUrl;
+        String origin = pendingNavigationOrigin;
+        boolean remember = !pendingNavigationKnown && adBlockEnabled();
         hideNavigationTrustBar();
+        if (remember) rememberBlockedAdOrigin(origin);
         restoreNavigationOrigin(restoreUrl);
+        if (remember) toast("已取消，并记住该域名的广告跳转");
     }
 
     private void continueNavigationTrust() {
@@ -2112,6 +2225,7 @@ public final class MainActivity extends Activity {
                 if (origins.length() >= 8) throw new IllegalArgumentException("当前站点最多允许 8 个精确域名，请先编辑规则");
                 origins.put(origin);
                 SiteProfileStore.saveAndActivate(this, updated);
+                forgetBlockedAdOrigin(origin);
                 activeProfile = updated;
                 refreshSettingsPage();
             }
@@ -2157,6 +2271,37 @@ public final class MainActivity extends Activity {
         } else {
             restoreTrustedPage();
         }
+    }
+
+    private boolean shouldBlockBrowserNavigation(String url) {
+        if (!adBlockEnabled()) return false;
+        Set<String> blocked = blockedAdOrigins();
+        String origin = AdBlockPolicy.canonicalOrigin(url);
+        if (origin != null && blocked.contains(origin)) return true;
+        // Do not let a query parameter named redirect/target on an authorized site
+        // interfere with ordinary site navigation.
+        return !isSiteUrl(url) && AdBlockPolicy.isLikelyAdNavigation(url);
+    }
+
+    private boolean shouldBlockBrowserResource(String url) {
+        if (!adBlockEnabled()) return false;
+        if (isSiteUrl(url) && !AdBlockPolicy.isKnownAdHost(url)
+                && !AdBlockPolicy.isObservedAdResource(url)) return false;
+        return AdBlockPolicy.shouldBlockResource(url, blockedAdOrigins());
+    }
+
+    private void blockBrowserNavigation(String url) {
+        if (browser == null) return;
+        String restore = isSiteUrl(lastTrustedPage) ? lastTrustedPage : activeHomeUrl();
+        browser.stopLoading();
+        if (!isSiteUrl(browser.getUrl()) || !browser.getUrl().equals(restore)) {
+            restoreNavigationOrigin(restore);
+        }
+        if (statusText != null && !downloading) statusText.setText("已拦截疑似广告跳转");
+    }
+
+    private WebResourceResponse emptyBrowserResponse() {
+        return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
     }
 
     private void configureCrawler() {

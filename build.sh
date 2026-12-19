@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODE="${1:-build}"
-VERSION_NAME="${NOVELSHELL_VERSION_NAME:-1.1.1}"
-VERSION_CODE="${NOVELSHELL_VERSION_CODE:-7}"
+VERSION_NAME="${NOVELSHELL_VERSION_NAME:-1.2.0}"
+VERSION_CODE="${NOVELSHELL_VERSION_CODE:-9}"
 SDK_ROOT="${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}"
 ANDROID_JAR="$SDK_ROOT/platforms/android-23/android.jar"
 BUILD_TOOLS="$SDK_ROOT/build-tools/29.0.3"
@@ -77,12 +77,15 @@ if [[ "$MODE" == "test" ]]; then
         "$ROOT/app/src/main/java/com/shu9999/reader/SafeHtmlPreview.java" \
          "$ROOT/app/src/main/java/com/shu9999/reader/DownloadCheckpointStore.java" \
          "$ROOT/app/src/main/java/com/shu9999/reader/ProfileDownloadTask.java" \
+         "$ROOT/app/src/main/java/com/shu9999/reader/AdBlockPolicy.java" \
          "$ROOT/app/src/main/java/com/shu9999/reader/AnalysisHistoryStore.java" \
          "$ROOT/tests/html-engine/HtmlEngineTest.java" \
          "$ROOT/tests/ProfileDownloadTaskTest.java" \
+         "$ROOT/tests/AdBlockPolicyTest.java" \
          "$ROOT/tests/AnalysisHistoryStoreTest.java"
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.HtmlEngineTest
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.ProfileDownloadTaskTest
+    java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.AdBlockPolicyTest
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.AnalysisHistoryStoreTest
     exit 0
 fi
