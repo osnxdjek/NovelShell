@@ -368,7 +368,10 @@ public final class MainActivity extends Activity {
         LinearLayout historyRow = new LinearLayout(this);
         historyRow.setOrientation(LinearLayout.HORIZONTAL);
         addSettingsAction(historyRow, "解析历史", this::showAnalysisHistoryPage, false);
-        profileActions.addView(historyRow);
+        LinearLayout.LayoutParams historyRowLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        historyRowLp.topMargin = dp(8);
+        profileActions.addView(historyRow, historyRowLp);
         TextView profileNote = text("自定义规则仅作为受限 selector 使用；启用前会明确确认 HTTPS origin。", 12, MUTED, false);
         profileNote.setPadding(0, dp(8), 0, 0);
         profileActions.addView(profileNote);

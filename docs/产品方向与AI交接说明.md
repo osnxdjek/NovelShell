@@ -50,7 +50,7 @@ ShuPage 上游：`https://github.com/osnxdjek/ShuPage`，已核实 MIT 许可和
 
 ## 6. 构建与发布
 
-`bash build.sh` 手工使用 API 23、Build Tools 29.0.3、Java 8 字节码、aapt、D8、zipalign、apksigner 构建。当前 Android App 版本为 1.1.0（versionCode 6），显示名称为“说客”，项目英文名为 NovelShell，App 图标为独立扇贝图案，默认产物 `build/NovelShell.apk`。versionCode 继续递增，以兼容覆盖此前已交付的测试版。本地随机签名 keystore 与密码保存在被忽略的 `build/`，非可移交发布证书。Git 提交用源码 ZIP 的 ZIP 根就是仓库根，不含外层目录或 `.git`，解压到本地克隆后可检查并提交；仅保留 Android 源码/资源、构建脚本、测试、SiteProfile 协议与示例、Skill、必要的产品说明和第三方许可证，排除旧 Python 原型、临时审核材料、历史工作日志、`build/`、APK、缓存、密钥及任何本地 API 配置/凭据。
+`bash build.sh` 手工使用 API 23、Build Tools 29.0.3、Java 8 字节码、aapt、D8、zipalign、apksigner 构建。当前 Android App 版本为 1.1.1（versionCode 7），显示名称为“说客”，项目英文名为 NovelShell，App 图标为独立扇贝图案，默认构建产物 `build/NovelShell.apk`，交付 APK 按 `NovelShell-v1.1.1.apk` 命名。versionCode 继续递增，以兼容覆盖此前已交付的版本。本地随机签名 keystore 与密码保存在被忽略的 `build/`，非可移交发布证书。Git 提交用源码 ZIP 的 ZIP 根就是仓库根，不含外层目录或 `.git`，解压到本地克隆后可检查并提交；仅保留 Android 源码/资源、构建脚本、测试、SiteProfile 协议与示例、Skill、必要的产品说明和第三方许可证，排除旧 Python 原型、临时审核材料、历史工作日志、`build/`、APK、缓存、密钥及任何本地 API 配置/凭据。源码包与 Skill 分别按 `NovelShell-source-v1.1.1.zip`、`novel-site-analysis-SKILL-v1.1.1.md` 命名。
 
 ## 7. 上游参考
 

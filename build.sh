@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODE="${1:-build}"
+VERSION_NAME="${NOVELSHELL_VERSION_NAME:-1.1.1}"
+VERSION_CODE="${NOVELSHELL_VERSION_CODE:-7}"
 SDK_ROOT="${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}"
 ANDROID_JAR="$SDK_ROOT/platforms/android-23/android.jar"
 BUILD_TOOLS="$SDK_ROOT/build-tools/29.0.3"
@@ -113,8 +115,8 @@ mkdir -p "$GEN_DIR" "$CLASS_DIR" "$DEX_DIR"
     -I "$ANDROID_JAR" \
     --min-sdk-version 23 \
     --target-sdk-version 28 \
-    --version-code 6 \
-    --version-name 1.1.0 \
+    --version-code "$VERSION_CODE" \
+    --version-name "$VERSION_NAME" \
     -F "$UNSIGNED_APK"
 
 shopt -s globstar nullglob
@@ -172,8 +174,9 @@ if [[ -z "$DELIVERY_DIR" && -d "/sdcard/Download/DSH-Go" ]]; then
 fi
 if [[ -n "$DELIVERY_DIR" ]]; then
     mkdir -p "$DELIVERY_DIR"
-    cp "$SIGNED_APK" "$DELIVERY_DIR/NovelShell.apk"
-    echo "APK: $DELIVERY_DIR/NovelShell.apk"
+    DELIVERY_APK_NAME="NovelShell-v${VERSION_NAME}.apk"
+    cp "$SIGNED_APK" "$DELIVERY_DIR/$DELIVERY_APK_NAME"
+    echo "APK: $DELIVERY_DIR/$DELIVERY_APK_NAME"
 else
     echo "APK: $SIGNED_APK"
 fi

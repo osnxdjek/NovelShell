@@ -4,7 +4,7 @@
 
 ## 功能与当前范围
 
-- Android App：显示名称“说客”，包名 `com.novelshell.reader`，当前版本 1.1.0（versionCode 6），最低 API 23，目标 API 28。保留 versionCode 单调递增以便覆盖此前已交付的版本；项目英文名、包名和技术目录仍为 NovelShell。
+- Android App：显示名称“说客”，包名 `com.novelshell.reader`，当前版本 1.1.1（versionCode 7），最低 API 23，目标 API 28。保留 versionCode 单调递增以便覆盖此前已交付的版本；项目英文名、包名和技术目录仍为 NovelShell。
 - App 图标为独立的扇贝图案，与 ShuPage 的书本图标区分。
 - 可浏览用户选定的精确 HTTPS origin；导入或分析生成 SiteProfile 后，必须由用户明确确认 origin 才启用。外部资源可能仍由 WebView 页面加载，WebView 不等同于资源沙箱。
 - 规则解析页可生成完整阅读/下载规则，须提供站点首页、一个章节页和同一本书且包含该章节链接的目录页。样本 URL 可自动读取或粘贴 HTML，每份 HTML 最多 240,000 字符；自动读取仅用 HTTPS、最多跟随 3 次同 origin 重定向，不运行样本脚本、不使用登录态，并按页面 charset 正确解码（含 GBK）。动态脚本页、验证码或受访问限制页面可能需要用户另给可用样本。
@@ -32,7 +32,7 @@
 bash build.sh
 ```
 
-脚本手工调用 aapt、javac、D8、zipalign 和 apksigner，生成 `build/NovelShell.apk`；若 `/sdcard/Download/DSH-Go` 存在，则复制到 `/sdcard/Download/DSH-Go/NovelShell/NovelShell.apk`。随机签名密码和本地 keystore 存在被忽略的 `build/`；此签名用于本地测试，不是可移交/Play 发布证书。需要同一证书更新时，请自行安全保存密钥与密码。可用 `NOVELSHELL_KEYSTORE`、`NOVELSHELL_KEY_ALIAS`、`NOVELSHELL_KEYSTORE_PASSWORD` 和 `NOVELSHELL_DELIVERY_DIR` 覆盖默认值。
+脚本手工调用 aapt、javac、D8、zipalign 和 apksigner，生成 `build/NovelShell.apk`；若 `/sdcard/Download/DSH-Go` 存在，则按版本复制为 `/sdcard/Download/DSH-Go/NovelShell/NovelShell-v1.1.1.apk`。源码包和 Skill 交付文件也使用 `NovelShell-source-v<版本>.zip`、`novel-site-analysis-SKILL-v<版本>.md` 命名。随机签名密码和本地 keystore 存在被忽略的 `build/`；此签名用于本地测试，不是可移交/Play 发布证书。需要同一证书更新时，请自行安全保存密钥与密码。可用 `NOVELSHELL_VERSION_NAME`、`NOVELSHELL_VERSION_CODE`、`NOVELSHELL_KEYSTORE`、`NOVELSHELL_KEY_ALIAS`、`NOVELSHELL_KEYSTORE_PASSWORD` 和 `NOVELSHELL_DELIVERY_DIR` 覆盖默认值。
 
 构建/签名通过不代表完成实体设备验证。当前环境没有可用 ADB/模拟器；首次使用仍需在目标设备验证 WebView、Keystore、SAF 及目录授权。
 
