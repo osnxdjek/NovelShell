@@ -20,7 +20,7 @@ AI 设置支持 OpenAI-compatible Responses API 与 Chat Completions API 二选�
 
 完整规则生成必须提供 HTTPS 站点首页、一个章节页和同一本书且列有该章节的目录页；章节 HTML 和目录 HTML 可分别自动读取或手工粘贴。每份 HTML 样本最多 240,000 字符。开始请求 AI 前先在本机历史记录保存全部原始表单输入；校验成功的 schema_version=2 JSON 在进入审核页前立即持久化。自动取样只用 HTTPS、最多 3 次同 origin 重定向；按页面 charset 解码并正确处理 GBK，不运行样本脚本，不复用 WebView 登录态。动态脚本、验证码、登录墙或 HTML 不完整时提示用户另给有权提供的静态 HTML，不伪造 selector、不绕过访问限制。完整生成返回 schema_version=2，样本页类型必须是 chapter。
 
-完整生成后必须通过 SiteProfile 校验，并分别预览章节和目录；目录结果必须包含用户提供的章节链接。任一预览失败都不能保存该次生成结果。编辑或导入 JSON 后同样须审核。启用时用户确认精确 HTTPS origin；若运行时导航跨 origin，展示实际目标并由用户确认，不自动信任整个域。用户提供的示例站点只是形态参考，不代表已验证或已授权：`https://shu9999.com/`、`http://www.xbotaodz.info/`、`https://www.chinatnt.net/`、`https://www.bqg227.cc/`、`https://www.bqg5555.com/`、`https://www.xdianding.cc/`。HTTP-only 地址不符合合约，不得自动升级。
+完整生成后必须通过 SiteProfile 校验，并分别预览章节和目录；目录结果必须包含用户提供的章节链接。任一预览失败都不能保存该次生成结果。编辑或导入 JSON 后同样须审核。启用时用户确认精确 HTTPS origin；若运行时导航跨 origin，展示实际目标并由用户确认，不自动信任整个域。授权提示固定在网页下方横条中，不覆盖 WebView；横条出现时只压缩网页可视高度，网页仍可翻动和点击。GET 可授权后继续打开；表单提交需授权后返回原页重新提交。用户提供的示例站点只是形态参考，不代表已验证或已授权：`https://shu9999.com/`、`http://www.xbotaodz.info/`、`https://www.chinatnt.net/`、`https://www.bqg227.cc/`、`https://www.bqg5555.com/`、`https://www.xdianding.cc/`。HTTP-only 地址不符合合约，不得自动升级。
 
 ### 下载设置
 
@@ -50,7 +50,7 @@ ShuPage 上游：`https://github.com/osnxdjek/ShuPage`，已核实 MIT 许可和
 
 ## 6. 构建与发布
 
-`bash build.sh` 手工使用 API 23、Build Tools 29.0.3、Java 8 字节码、aapt、D8、zipalign、apksigner 构建。当前 Android App 版本为 1.1.1（versionCode 7），显示名称为“说客”，项目英文名为 NovelShell，App 图标为独立扇贝图案，默认构建产物 `build/NovelShell.apk`，交付 APK 按 `NovelShell-v1.1.1.apk` 命名。versionCode 继续递增，以兼容覆盖此前已交付的版本。本地随机签名 keystore 与密码保存在被忽略的 `build/`，非可移交发布证书。Git 提交用源码 ZIP 的 ZIP 根就是仓库根，不含外层目录或 `.git`，解压到本地克隆后可检查并提交；仅保留 Android 源码/资源、构建脚本、测试、SiteProfile 协议与示例、Skill、必要的产品说明和第三方许可证，排除旧 Python 原型、临时审核材料、历史工作日志、`build/`、APK、缓存、密钥及任何本地 API 配置/凭据。源码包与 Skill 分别按 `NovelShell-source-v1.1.1.zip`、`novel-site-analysis-SKILL-v1.1.1.md` 命名。
+`bash build.sh` 手工使用 API 23、Build Tools 29.0.3、Java 8 字节码、aapt、D8、zipalign、apksigner 构建。当前 Android App 版本为 1.1.2（versionCode 8），显示名称为“说客”，项目英文名为 NovelShell，App 图标为独立扇贝图案，默认构建产物 `build/NovelShell.apk`，交付 APK 按 `NovelShell-v1.1.2.apk` 命名。versionCode 继续递增，以兼容覆盖此前已交付的版本。本地随机签名 keystore 与密码保存在被忽略的 `build/`，非可移交发布证书。Git 提交用源码 ZIP 的 ZIP 根就是仓库根，不含外层目录或 `.git`，解压到本地克隆后可检查并提交；仅保留 Android 源码/资源、构建脚本、测试、SiteProfile 协议与示例、Skill、必要的产品说明和第三方许可证，排除旧 Python 原型、临时审核材料、历史工作日志、`build/`、APK、缓存、密钥及任何本地 API 配置/凭据。源码包与 Skill 分别按 `NovelShell-source-v1.1.2.zip`、`novel-site-analysis-SKILL-v1.1.2.md` 命名。
 
 ## 7. 上游参考
 

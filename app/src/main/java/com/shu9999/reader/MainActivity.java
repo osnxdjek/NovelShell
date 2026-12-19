@@ -41,6 +41,7 @@ import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.AdapterView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -110,6 +111,20 @@ public final class MainActivity extends Activity {
     private volatile boolean destroyingActivity;
     private boolean navigationTrustPending;
     private String lastTrustedPage = "";
+    private LinearLayout navigationTrustBar;
+    private TextView navigationTrustMessage;
+    private TextView navigationTrustOrigin;
+    private TextView navigationTrustTarget;
+    private HorizontalScrollView navigationTrustOriginScroll;
+    private HorizontalScrollView navigationTrustTargetScroll;
+    private TextView navigationTrustContinue;
+    private String pendingNavigationRequestedUrl = "";
+    private String pendingNavigationCandidate = "";
+    private String pendingNavigationOrigin = "";
+    private boolean pendingNavigationKnown;
+    private boolean pendingNavigationCanReplayGet;
+    private JSONObject pendingNavigationProfile;
+    private String pendingNavigationRestoreUrl = "";
 
     private FrameLayout root;
     private FrameLayout browserFrame;
@@ -242,6 +257,10 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         browserFrame.addView(browserRail, browserRailLp);
         browserRail.setTarget(browser);
+
+        navigationTrustBar = makeNavigationTrustBar();
+        page.addView(navigationTrustBar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         page.addView(makeBottomBar(), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1582,6 +1601,67 @@ public final class MainActivity extends Activity {
         EditTextWrapper(View view) { this.view = view; }
     }
 
+    private LinearLayout makeNavigationTrustBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setPadding(dp(12), dp(7), dp(12), dp(7));
+        bar.setBackgroundColor(Color.rgb(24, 43, 48));
+        bar.setVisibility(View.GONE);
+
+        navigationTrustMessage = text("", 11, Color.rgb(239, 241, 234), false);
+        navigationTrustMessage.setMaxLines(2);
+        navigationTrustMessage.setEllipsize(TextUtils.TruncateAt.END);
+        navigationTrustMessage.setGravity(Gravity.CENTER_VERTICAL);
+        bar.addView(navigationTrustMessage, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        bar.addView(text("目标 HTTPS origin", 10, Color.rgb(188, 199, 194), true),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(18)));
+        navigationTrustOriginScroll = new HorizontalScrollView(this);
+        navigationTrustOriginScroll.setHorizontalScrollBarEnabled(false);
+        navigationTrustOrigin = text("", 12, GOLD, true);
+        navigationTrustOrigin.setSingleLine(true);
+        navigationTrustOrigin.setHorizontallyScrolling(true);
+        navigationTrustOriginScroll.addView(navigationTrustOrigin, new HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(24)));
+        bar.addView(navigationTrustOriginScroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(24)));
+
+        bar.addView(text("目标地址", 10, Color.rgb(188, 199, 194), true),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(18)));
+        navigationTrustTargetScroll = new HorizontalScrollView(this);
+        navigationTrustTargetScroll.setHorizontalScrollBarEnabled(false);
+        navigationTrustTarget = text("", 11, Color.rgb(239, 241, 234), false);
+        navigationTrustTarget.setSingleLine(true);
+        navigationTrustTarget.setHorizontallyScrolling(true);
+        navigationTrustTargetScroll.addView(navigationTrustTarget, new HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(24)));
+        bar.addView(navigationTrustTargetScroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(24)));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams actionsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
+        actionsLp.topMargin = dp(5);
+        bar.addView(actions, actionsLp);
+
+        TextView cancel = readerControl("取消");
+        cancel.setContentDescription("取消此次域名授权");
+        cancel.setOnClickListener(v -> cancelNavigationTrust());
+        actions.addView(cancel, new LinearLayout.LayoutParams(dp(86), dp(48)));
+
+        navigationTrustContinue = readerControl("允许并继续");
+        navigationTrustContinue.setTextColor(Color.rgb(104, 77, 26));
+        navigationTrustContinue.setBackground(rounded(GOLD, 12, GOLD, 1));
+        navigationTrustContinue.setContentDescription("授权目标域名并继续打开");
+        navigationTrustContinue.setOnClickListener(v -> continueNavigationTrust());
+        LinearLayout.LayoutParams continueLp = new LinearLayout.LayoutParams(dp(128), dp(48));
+        continueLp.leftMargin = dp(8);
+        actions.addView(navigationTrustContinue, continueLp);
+        return bar;
+    }
+
     private View makeBottomBar() {
         LinearLayout dock = new LinearLayout(this);
         dock.setOrientation(LinearLayout.VERTICAL);
@@ -1778,8 +1858,12 @@ public final class MainActivity extends Activity {
             // WebResourceRequest overload is available at runtime on API 24+; omit @Override for API 23 compilation.
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (request == null || request.getUrl() == null) return true;
-                if (!request.isForMainFrame()) return true;
                 String target = request.getUrl().toString();
+                if (!request.isForMainFrame()) return !isSiteUrl(target);
+                String scheme = request.getUrl().getScheme();
+                if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                    return handleNavigation(target);
+                }
                 if (isSiteUrl(target)) return false;
                 promptNavigationTrust(target, "GET".equalsIgnoreCase(request.getMethod()));
                 return true;
@@ -1794,6 +1878,7 @@ public final class MainActivity extends Activity {
                     promptNavigationTrust(url, false);
                     return;
                 }
+                if (navigationTrustPending) hideNavigationTrustBar();
                 remoteReaderExtractionGeneration++;
                 progressBar.setVisibility(View.VISIBLE);
                 progressBar.setIndeterminate(true);
@@ -1970,32 +2055,88 @@ public final class MainActivity extends Activity {
         if (candidate == null) { toast("无法打开此链接；仅支持无凭据的 HTTPS 站点地址"); return; }
         if (navigationTrustPending) return;
         if (downloading) { toast("此导航需要新增域名授权，请先暂停下载"); return; }
-        final JSONObject original = activeProfile;
+        final JSONObject original;
+        try {
+            original = new JSONObject(activeProfile.toString());
+        } catch (Exception e) {
+            toast("当前站点规则无法读取，请重新选择站点");
+            return;
+        }
         final String origin = SiteProfileValidator.originOf(candidate);
         final boolean known = SiteProfileValidator.isAllowedUrl(original, candidate);
         navigationTrustPending = true;
-        String message = "当前站点页面尝试前往：\n" + requestedUrl + "\n\n"
-                + (!candidate.equals(requestedUrl) ? "该链接使用 HTTP，确认后仅尝试以下 HTTPS 地址：\n" + candidate + "\n\n" : "")
-                + (known ? "目标 HTTPS 域名已在当前规则中。" : "是否把这个精确 HTTPS 域名加入当前站点规则？\n" + origin)
-                + (canReplayGet ? "\n确认后继续打开目标页面。" : "\n此跳转可能包含表单提交；授权后请回到原页重新搜索，以保留提交内容。");
-        new AlertDialog.Builder(this).setTitle(known ? "确认使用 HTTPS 打开" : "确认搜索或页面跳转域名")
-                .setMessage(message).setNegativeButton("取消", (d, w) -> restoreTrustedPage())
-                .setPositiveButton(known ? "继续打开" : "授权此域名并继续", (d, w) -> {
-                    try {
-                        if (downloading || !sameSiteProfile(activeProfile, original)) throw new IllegalStateException("当前站点已改变，请重新操作");
-                        if (!known) {
-                            JSONObject updated = new JSONObject(original.toString());
-                            JSONArray origins = updated.getJSONObject("site").getJSONArray("allowed_origins");
-                            if (origins.length() >= 8) throw new IllegalArgumentException("当前站点最多允许 8 个精确域名，请先编辑规则");
-                            origins.put(origin);
-                            SiteProfileStore.saveAndActivate(this, updated);
-                            activeProfile = updated;
-                            refreshSettingsPage();
-                        }
-                        if (canReplayGet) browser.loadUrl(candidate);
-                        else { restoreTrustedPage(); toast("已确认目标域名，请重新提交搜索"); }
-                    } catch (Exception e) { toast("未能继续：" + safeError(e)); }
-                }).setOnDismissListener(d -> navigationTrustPending = false).show();
+        pendingNavigationRequestedUrl = requestedUrl;
+        pendingNavigationCandidate = candidate;
+        pendingNavigationOrigin = origin;
+        pendingNavigationKnown = known;
+        pendingNavigationCanReplayGet = canReplayGet;
+        pendingNavigationProfile = original;
+        pendingNavigationRestoreUrl = browser != null && isSiteUrl(browser.getUrl()) ? browser.getUrl()
+                : (isSiteUrl(lastTrustedPage) ? lastTrustedPage : "");
+        String message = (known ? "页面请求打开已授权 HTTPS 域名。" : "页面请求跳转到新的 HTTPS 域名，需要确认精确目标。")
+                + (candidate.equals(requestedUrl) ? "" : " HTTP 地址只会升级为 HTTPS。")
+                + (canReplayGet ? "允许后继续打开；网页仍可正常翻动和点击。" : "这是表单提交；授权后请回原页重新提交。\n原始请求：" + requestedUrl);
+        navigationTrustMessage.setText(message);
+        navigationTrustOrigin.setText(origin);
+        navigationTrustTarget.setText(candidate);
+        navigationTrustOriginScroll.scrollTo(0, 0);
+        navigationTrustTargetScroll.scrollTo(0, 0);
+        navigationTrustContinue.setText(known ? "允许并继续" : "授权并继续");
+        navigationTrustBar.setVisibility(View.VISIBLE);
+        navigationTrustBar.requestLayout();
+    }
+
+    private void cancelNavigationTrust() {
+        String restoreUrl = pendingNavigationRestoreUrl;
+        hideNavigationTrustBar();
+        restoreNavigationOrigin(restoreUrl);
+    }
+
+    private void continueNavigationTrust() {
+        if (!navigationTrustPending) return;
+        final JSONObject original = pendingNavigationProfile;
+        final String candidate = pendingNavigationCandidate;
+        final String origin = pendingNavigationOrigin;
+        final boolean known = pendingNavigationKnown;
+        final boolean canReplayGet = pendingNavigationCanReplayGet;
+        final String restoreUrl = pendingNavigationRestoreUrl;
+        try {
+            if (original == null || TextUtils.isEmpty(candidate) || downloading
+                    || !sameSiteProfile(activeProfile, original)
+                    || !ProfileDownloadTask.fingerprint(activeProfile).equals(ProfileDownloadTask.fingerprint(original))) {
+                throw new IllegalStateException("当前站点已改变，请重新操作");
+            }
+            if (!known) {
+                JSONObject updated = new JSONObject(original.toString());
+                JSONArray origins = updated.getJSONObject("site").getJSONArray("allowed_origins");
+                if (origins.length() >= 8) throw new IllegalArgumentException("当前站点最多允许 8 个精确域名，请先编辑规则");
+                origins.put(origin);
+                SiteProfileStore.saveAndActivate(this, updated);
+                activeProfile = updated;
+                refreshSettingsPage();
+            }
+            hideNavigationTrustBar();
+            if (canReplayGet) browser.loadUrl(candidate);
+            else { restoreNavigationOrigin(restoreUrl); toast("已确认目标域名，请重新提交搜索"); }
+        } catch (Exception e) {
+            hideNavigationTrustBar();
+            toast("未能继续：" + safeError(e));
+        }
+    }
+
+    private void hideNavigationTrustBar() {
+        navigationTrustPending = false;
+        pendingNavigationRequestedUrl = "";
+        pendingNavigationCandidate = "";
+        pendingNavigationOrigin = "";
+        pendingNavigationKnown = false;
+        pendingNavigationCanReplayGet = false;
+        pendingNavigationProfile = null;
+        pendingNavigationRestoreUrl = "";
+        if (navigationTrustBar != null) {
+            navigationTrustBar.setVisibility(View.GONE);
+            navigationTrustBar.requestLayout();
+        }
     }
 
     private void restoreTrustedPage() {
@@ -2003,6 +2144,19 @@ public final class MainActivity extends Activity {
         if (isSiteUrl(browser.getUrl())) return;
         if (browser.canGoBack()) browser.goBack();
         else browser.loadUrl(isSiteUrl(lastTrustedPage) ? lastTrustedPage : activeHomeUrl());
+    }
+
+    private void restoreNavigationOrigin(String trustedUrl) {
+        if (browser == null) return;
+        if (isSiteUrl(browser.getUrl()) && !TextUtils.isEmpty(trustedUrl)
+                && browser.getUrl().equals(trustedUrl)) return;
+        if (browser.canGoBack()) {
+            browser.goBack();
+        } else if (isSiteUrl(trustedUrl)) {
+            browser.loadUrl(trustedUrl);
+        } else {
+            restoreTrustedPage();
+        }
     }
 
     private void configureCrawler() {
@@ -3881,6 +4035,8 @@ public final class MainActivity extends Activity {
             closeAnalysisHistoryPage();
         } else if (settingsPage != null && settingsPage.getVisibility() == View.VISIBLE) {
             closeSettingsPage();
+        } else if (navigationTrustPending) {
+            cancelNavigationTrust();
         } else if (readerPanel != null && readerPanel.getVisibility() == View.VISIBLE) {
             hideReader();
         } else if (browser != null && browser.canGoBack()) {
