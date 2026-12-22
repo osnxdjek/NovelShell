@@ -219,6 +219,29 @@ public final class SiteProfileValidator {
         return tokens <= 10;
     }
 
+    /**
+     * Removes only optional book selectors that the model filled with visible text or
+     * unsupported CSS. Book selectors are not needed by chapter-sample v2 generation;
+     * clearing them keeps the strict validator unchanged and leaves the result reviewable.
+     * Required catalog/chapter selectors are never changed here.
+     */
+    public static JSONArray clearInvalidOptionalBookSelectors(JSONObject profile) throws JSONException {
+        JSONArray cleared = new JSONArray();
+        if (profile == null) return cleared;
+        JSONObject book = profile.optJSONObject("book");
+        if (book == null) return cleared;
+        for (String key : new String[]{"title", "author", "description", "catalog_url"}) {
+            Object raw = book.opt(key);
+            if (!(raw instanceof String)) continue;
+            String value = (String) raw;
+            if (!value.isEmpty() && value.equals(value.trim()) && !isSelector(value)) {
+                book.put(key, "");
+                cleared.put("book." + key);
+            }
+        }
+        return cleared;
+    }
+
     private static boolean isNameChar(char c, boolean first, boolean identifier) {
         if (first && identifier) return isAsciiLetter(c) || c == '_';
         if (first) return isAsciiLetter(c);

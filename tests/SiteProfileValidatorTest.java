@@ -21,6 +21,16 @@ public final class SiteProfileValidatorTest {
             check(expected.getMessage().contains("h1.title > a"), "diagnostic includes offending selector");
             check(expected.getMessage().contains("禁止属性、逗号、>、伪类"), "diagnostic includes grammar hint");
         }
+        JSONObject generated = baseProfile();
+        generated.getJSONObject("book").put("title", "我的老婆怎么能这么可爱");
+        generated.getJSONObject("book").put("author", "h1.author");
+        JSONArray cleared = SiteProfileValidator.clearInvalidOptionalBookSelectors(generated);
+        check(cleared.length() == 1 && "book.title".equals(cleared.getString(0)),
+                "clears only invalid optional book selector");
+        check(generated.getJSONObject("book").getString("title").isEmpty(), "cleared selector is empty");
+        check("h1.author".equals(generated.getJSONObject("book").getString("author")),
+                "keeps valid optional book selector");
+        SiteProfileValidator.parse(generated.toString());
         System.out.println("SiteProfileValidatorTest: all checks passed");
     }
 

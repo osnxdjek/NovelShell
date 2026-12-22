@@ -34,7 +34,7 @@ Schema：`site-profile.schema.json`。根对象必须严格使用对应版本的
 
 - `schema_version`：整数 `1` 或 `2`。
 - `site`：`{ "name": string, "home_url": HTTPS URL, "allowed_origins": [HTTPS origin, ...] }`。origin 必须是规范精确的 `https://host[:port]`：小写 DNS 主机，不含路径、查询、片段、凭据、通配符或默认 `:443`；列表 1–8 项且不重复。只写用户明确提供/同意的首页、章节和目录 URL 对应 origins，不能从 HTML 猜测或扩大授权。
-- `book`：`{ "title": selector, "author": selector, "description": selector, "catalog_url": selector }`。`book.catalog_url` 是书籍页面上的目录链接 selector。
+- `book`：`{ "title": selector, "author": selector, "description": selector, "catalog_url": selector }`。这些字段的值始终是 CSS selector，不是页面上实际显示的书名、作者、简介文本；`book.catalog_url` 是书籍页面上的目录链接 selector。没有书籍详情 HTML 证据时，全部填空字符串，不要把观察到的书名复制进 `book.title`。
 - `catalog`：`{ "container": selector, "item": selector, "title": selector, "url": selector, "next_page": selector }`。
 - `chapter`：`{ "title": selector, "content": selector, "paragraph": selector, "previous": selector, "next": selector, "exclude": [selector, ...] }`。章节样本必须能确定非空的 `chapter.title` 和 `chapter.content`。`chapter.paragraph` 可为空；空值表示提取整个 `content` 容器的文本，保留 `<br>` 和块级文本分隔，常见 `<br>` 正文不应因此无法阅读。
 - `sample`：`{ "page_url": HTTPS URL, "page_type": "book" | "catalog" | "chapter" }`。样本 URL origin 必须在 `site.allowed_origins` 中。
