@@ -54,13 +54,13 @@ public final class SiteProfileValidator {
 
         JSONObject book = object(p, "book");
         requireKeys(book, new String[]{"title", "author", "description", "catalog_url"}, "book");
-        for (String key : new String[]{"title", "author", "description", "catalog_url"}) selector(book, key, false);
+        for (String key : new String[]{"title", "author", "description", "catalog_url"}) selector(book, key, "book." + key, false);
         JSONObject catalog = object(p, "catalog");
         requireKeys(catalog, new String[]{"container", "item", "title", "url", "next_page"}, "catalog");
-        for (String key : new String[]{"container", "item", "title", "url", "next_page"}) selector(catalog, key, false);
+        for (String key : new String[]{"container", "item", "title", "url", "next_page"}) selector(catalog, key, "catalog." + key, false);
         JSONObject chapter = object(p, "chapter");
         requireKeys(chapter, new String[]{"title", "content", "paragraph", "previous", "next", "exclude"}, "chapter");
-        for (String key : new String[]{"title", "content", "paragraph", "previous", "next"}) selector(chapter, key, false);
+        for (String key : new String[]{"title", "content", "paragraph", "previous", "next"}) selector(chapter, key, "chapter." + key, false);
         JSONArray excludes = array(chapter, "exclude");
         if (excludes.length() > 32) fail("chapter.exclude 最多 32 项");
         Set<String> uniqueExcludes = new HashSet<>();
@@ -68,7 +68,7 @@ public final class SiteProfileValidator {
             String value;
             try { value = excludes.getString(i); }
             catch (Exception e) { fail("chapter.exclude 只能包含字符串"); return; }
-            if (value == null || !isSelector(value)) fail("chapter.exclude 含无效 selector");
+            if (value == null || !isSelector(value)) fail("chapter.exclude[" + i + "] 不是允许的 CSS selector：" + selectorForError(value));
             if (!uniqueExcludes.add(value)) fail("chapter.exclude 不能重复");
         }
 
@@ -95,7 +95,7 @@ public final class SiteProfileValidator {
             requireKeys(download, new String[]{"enabled", "catalog_url", "max_catalog_pages", "max_chapters"}, "download");
             Object enabledValue = download.opt("enabled");
             if (!(enabledValue instanceof Boolean)) fail("download.enabled 必须是布尔值");
-            selector(download, "catalog_url", false);
+            selector(download, "catalog_url", "download.catalog_url", false);
             integer(download, "max_catalog_pages", 1, 200);
             integer(download, "max_chapters", 1, 20000);
             if (Boolean.TRUE.equals(enabledValue)
@@ -165,11 +165,24 @@ public final class SiteProfileValidator {
     }
 
     private static String selector(JSONObject parent, String key, boolean alreadyValidated) {
+        return selector(parent, key, key, alreadyValidated);
+    }
+
+    private static String selector(JSONObject parent, String key, String fieldPath, boolean alreadyValidated) {
         String raw = string(parent, key, 256, true);
         String value = raw.trim();
-        if (!raw.equals(value)) fail(key + " 不允许首尾空格");
-        if (!value.isEmpty() && !isSelector(value)) fail(key + " 不是允许的 CSS selector");
+        if (!raw.equals(value)) fail(fieldPath + " 不允许首尾空格");
+        if (!value.isEmpty() && !isSelector(value)) {
+            fail(fieldPath + " 不是允许的 CSS selector：" + selectorForError(value)
+                    + "（仅允许标签、#id、.class、单空格后代；禁止属性、逗号、>、伪类）");
+        }
         return value;
+    }
+
+    private static String selectorForError(String value) {
+        if (value == null) return "<null>";
+        String compact = value.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
+        return compact.length() > 96 ? compact.substring(0, 96) + "…" : compact;
     }
 
     public static boolean isSelector(String selector) {

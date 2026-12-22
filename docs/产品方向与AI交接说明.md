@@ -44,6 +44,7 @@ AI 设置支持 OpenAI-compatible Responses API 与 Chat Completions API 二选�
 - 阅读 WebView 会加载用户信任站点本身；外链脚本/资源仍可能被页面加载，不能把 WebView 说成资源沙箱。
 - 1.2.0 起浏览器有独立的保守广告拦截层：`AdBlockPolicy` 只读取 URL 元数据，按精确广告主机、有限路径/查询键和用户取消后记住的 exact HTTPS origin 拦截资源/广告跳转；普通第三方资源、正文、站内导航与下载保持原流程。设置页可开关并清除记忆；未知外站仍先走底部授权横条，广告规则不写入 SiteProfile，不执行脚本或读取响应正文。
 - 1.3.0 的 AI API 设置支持最多 20 条本机配置历史，可新增、切换、修改及删除；密钥与自定义头作为 AES-GCM 密文保存，密钥由 Android Keystore 管理，非秘密元数据仅保存在 App 私有文件。旧版单配置首次访问时迁移为“默认配置”；启动时以历史 active 项恢复活动设置。新增配置不复制其他配置的自定义请求头。删除当前配置后先切换到最近的剩余配置；删除最后一项会清空活动 API 设置并留下防迁移复活标记。配置编辑时密钥留空表示保留该项已有密钥；若历史文件无法读取，用户可确认清空并重设。
+- 1.3.1 修正完整规则生成的 selector 报错：错误现在显示具体字段和被拒 selector；AI 提示明确给出 `h1`、`.style_h1`、`p.style_h1`、`#article p` 等允许示例，并禁止属性 selector、组合符和伪类。受限 selector 语法本身未放宽。
 - 目标 APK 尚需在实体设备验证 WebView、Android Keystore、文件夹持久授权、恢复默认与下载/续传流程；当前构建环境没有可用 ADB/模拟器。任何 Profile 示例均只说明合约格式，不声称真实站点通过验证。
 
 ## 5. ShuPage 基线与来源
@@ -52,7 +53,7 @@ ShuPage 上游：`https://github.com/osnxdjek/ShuPage`，已核实 MIT 许可和
 
 ## 6. 构建与发布
 
-`bash build.sh` 手工使用 API 23、Build Tools 29.0.3、Java 8 字节码、aapt、D8、zipalign、apksigner 构建。当前 Android App 版本为 1.3.0（versionCode 10），显示名称为“说客”，项目英文名为 NovelShell，App 图标为独立扇贝图案，默认构建产物 `build/NovelShell.apk`，交付 APK 按 `NovelShell-v1.3.0.apk` 命名。versionCode 继续递增，以兼容覆盖此前已交付的版本。本地随机签名 keystore 与密码保存在被忽略的 `build/`，非可移交发布证书。Git 提交用源码 ZIP 的 ZIP 根就是仓库根，不含外层目录或 `.git`，解压到本地克隆后可检查并提交；仅保留 Android 源码/资源、构建脚本、测试、SiteProfile 协议与示例、Skill、必要的产品说明和第三方许可证，排除旧 Python 原型、临时审核材料、历史工作日志、`build/`、APK、缓存、密钥及任何本地 API 配置/凭据。源码包与 Skill 分别按 `NovelShell-source-v1.3.0.zip`、`novel-site-analysis-SKILL-v1.3.0.md` 命名。
+`bash build.sh` 手工使用 API 23、Build Tools 29.0.3、Java 8 字节码、aapt、D8、zipalign、apksigner 构建。当前 Android App 版本为 1.3.1（versionCode 11），显示名称为“说客”，项目英文名为 NovelShell，App 图标为独立扇贝图案，默认构建产物 `build/NovelShell.apk`，交付 APK 按 `NovelShell-v1.3.1.apk` 命名。versionCode 继续递增，以兼容覆盖此前已交付的版本。本地随机签名 keystore 与密码保存在被忽略的 `build/`，非可移交发布证书。Git 提交用源码 ZIP 的 ZIP 根就是仓库根，不含外层目录或 `.git`，解压到本地克隆后可检查并提交；仅保留 Android 源码/资源、构建脚本、测试、SiteProfile 协议与示例、Skill、必要的产品说明和第三方许可证，排除旧 Python 原型、临时审核材料、历史工作日志、`build/`、APK、缓存、密钥及任何本地 API 配置/凭据。源码包与 Skill 分别按 `NovelShell-source-v1.3.1.zip`、`novel-site-analysis-SKILL-v1.3.1.md` 命名。
 
 ## 7. 上游参考
 
