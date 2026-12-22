@@ -216,6 +216,11 @@ public final class MainActivity extends Activity {
         getWindow().setStatusBarColor(Color.rgb(20, 36, 42));
         getWindow().setNavigationBarColor(Color.rgb(20, 36, 42));
         buildInterface();
+        try {
+            AiConfigStore.reconcileActiveConfiguration(this);
+        } catch (Exception e) {
+            Toast.makeText(this, "API 配置恢复失败，请打开 API 设置检查", Toast.LENGTH_LONG).show();
+        }
         configureBrowser();
         configureCrawler();
 
@@ -418,13 +423,24 @@ public final class MainActivity extends Activity {
         String base = AiConfigStore.getBaseUrl(this);
         String model = AiConfigStore.getModel(this);
         String mode = "chat_completions".equals(AiConfigStore.getApiMode(this)) ? "Chat Completions" : "Responses";
-        aiCard.addView(text(TextUtils.isEmpty(base) ? "尚未配置 API" : base + "\n" + model + " · " + mode
+        String activeName = "";
+        int apiProfileCount = 0;
+        try {
+            activeName = AiConfigStore.getActiveProfileName(this);
+            apiProfileCount = AiConfigStore.getProfiles(this).size();
+        } catch (Exception e) {
+            toast("无法读取 API 配置历史：" + safeError(e));
+        }
+        aiCard.addView(text(TextUtils.isEmpty(base) ? "尚未配置 API" : (activeName.isEmpty() ? "当前配置" : activeName)
+                + "\n" + base + "\n" + model + " · " + mode
                 + (AiConfigStore.getStreaming(this) ? " · 流式" : " · 非流式"), 13, INK, true));
-        TextView aiNote = text("支持自定义请求头，值由 Android Keystore 加密保存。", 12, MUTED, false);
+        TextView aiNote = text("保存多个 API 配置并随时切换；密钥与自定义请求头由 Android Keystore 加密。当前历史 "
+                + apiProfileCount + "/" + ApiConfigHistoryStore.MAX_ENTRIES + "。", 12, MUTED, false);
         aiNote.setPadding(0, dp(6), 0, dp(10));
         aiCard.addView(aiNote);
         LinearLayout aiRow = new LinearLayout(this);
         addSettingsAction(aiRow, "配置 API", this::showAiSettingsDialog, false);
+        addSettingsAction(aiRow, "API 配置历史", this::showApiProfilesDialog, false);
         aiCard.addView(aiRow);
 
         addSettingsSectionHeader(content, "下载", "并发、输出位置与续传");
@@ -1012,15 +1028,39 @@ public final class MainActivity extends Activity {
     }
 
     private void showAiSettingsDialog() {
+        try {
+            String activeId = AiConfigStore.getActiveProfileId(this);
+            showAiSettingsDialog(activeId.isEmpty() ? null : activeId, false);
+        } catch (Exception e) { toast("无法读取 API 配置：" + safeError(e)); }
+    }
+
+    private void showAiSettingsDialog(String profileId, boolean creating) {
+        final AiConfigStore.Profile profile;
         final String savedCustomHeaders;
-        try { savedCustomHeaders = AiConfigStore.getCustomHeaders(this); }
-        catch (Exception e) { toast("无法读取加密的自定义请求头：" + safeError(e)); return; }
+        try {
+            profile = profileId == null ? null : AiConfigStore.getProfile(this, profileId);
+            if (profileId != null && profile == null) throw new IllegalArgumentException("API 配置不存在");
+            savedCustomHeaders = creating ? "" : (profileId == null
+                    ? AiConfigStore.getCustomHeaders(this)
+                    : AiConfigStore.getProfileCustomHeaders(this, profileId));
+        } catch (Exception e) { toast("无法读取加密的 API 配置：" + safeError(e)); return; }
+
+        String initialName = profile == null ? (creating ? "新配置" : "默认配置") : profile.name;
+        String initialBase = profile == null ? (creating ? "" : AiConfigStore.getBaseUrl(this)) : profile.baseUrl;
+        String initialModel = profile == null ? (creating ? "" : AiConfigStore.getModel(this)) : profile.model;
+        String initialMode = profile == null ? (creating ? "responses" : AiConfigStore.getApiMode(this)) : profile.apiMode;
+        boolean initialStreaming = profile == null ? AiConfigStore.getStreaming(this) : profile.streaming;
+        String initialEffort = profile == null ? AiConfigStore.getReasoningEffort(this) : profile.reasoningEffort;
+
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(18), dp(4), dp(18), dp(4));
-        EditText base = formField("https://api.example/v1（API 根地址）", AiConfigStore.getBaseUrl(this), android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        EditText model = formField("模型名称", AiConfigStore.getModel(this), android.text.InputType.TYPE_CLASS_TEXT);
-        EditText key = formField("留空保留已保存密钥", "", android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText configName = formField("例如：工作 / 备用", initialName, android.text.InputType.TYPE_CLASS_TEXT);
+        EditText base = formField("https://api.example/v1（API 根地址）", initialBase,
+                android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        EditText model = formField("模型名称", initialModel, android.text.InputType.TYPE_CLASS_TEXT);
+        EditText key = formField(profileId == null ? "API 密钥" : "留空保留此配置的密钥", "",
+                android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         EditText customHeaders = formField("例如：X-API-Key: 你的值", savedCustomHeaders,
                 android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
                         | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -1029,32 +1069,46 @@ public final class MainActivity extends Activity {
         Spinner mode = new Spinner(this);
         mode.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
                 new String[]{"Responses API", "Chat Completions API"}));
-        mode.setSelection("chat_completions".equals(AiConfigStore.getApiMode(this)) ? 1 : 0);
+        mode.setSelection("chat_completions".equals(initialMode) ? 1 : 0);
         CheckBox streaming = new CheckBox(this);
         streaming.setText("启用流式输出");
-        streaming.setChecked(AiConfigStore.getStreaming(this));
+        streaming.setChecked(initialStreaming);
         Spinner reasoning = new Spinner(this);
         reasoning.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
                 new String[]{"默认/不指定", "低", "中", "高"}));
-        String savedEffort = AiConfigStore.getReasoningEffort(this);
-        reasoning.setSelection("low".equals(savedEffort) ? 1 : "medium".equals(savedEffort) ? 2 : "high".equals(savedEffort) ? 3 : 0);
+        reasoning.setSelection("low".equals(initialEffort) ? 1 : "medium".equals(initialEffort) ? 2 : "high".equals(initialEffort) ? 3 : 0);
+        appendField(form, "配置名称", configName, 52);
         appendField(form, "API 兼容模式", mode, 48);
         appendField(form, "HTTPS API 根地址（可包含 /v1，不填接口路径）", base, 52);
         appendField(form, "模型", model, 52);
-        appendField(form, "API 密钥（仅保存在本机 Keystore 加密区）", key, 52);
+        appendField(form, "API 密钥（Keystore 加密保存）", key, 52);
         appendField(form, "自定义请求头（每行 Name: value；本机加密保存）", customHeaders, 96);
         appendField(form, "流式传输", streaming, 42);
         appendField(form, "推理强度", reasoning, 48);
-        TextView note = text("默认 User-Agent：deepseek-harness/0.2.2-rc.5(+https://github.com/deepseek-ai/dsh) dsh-profile/desktop。可用自定义 User-Agent 覆盖；Authorization、Content-Type、Accept 等由应用管理。自定义头只发往此 HTTPS API，可能包含凭据，请勿填入不信任的服务地址。页面 HTML 只会在你主动分析时发送；密钥不会传入网页 WebView。部分兼容服务可能不支持所选接口、流式输出或推理强度。", 12, MUTED, false);
+        TextView note = text("留空密钥可保留正在编辑的配置；新配置必须填写密钥。所有配置都保存在本机，密钥和自定义请求头使用 Android Keystore 加密。新增配置不会自动复制其他配置的自定义请求头。默认 User-Agent 可由自定义头覆盖；Authorization、Content-Type、Accept 等由应用管理。请勿把凭据填入不信任的服务地址。", 12, MUTED, false);
         note.setPadding(0, dp(10), 0, 0);
         form.addView(note);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(form);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("AI API 设置").setView(scroll)
+        String title = profileId == null ? (creating ? "新增 API 配置" : "AI API 设置") : "修改 API 配置";
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setView(scroll)
                 .setPositiveButton("保存并测试", null).setNegativeButton("取消", null)
-                .setNeutralButton("清除密钥", null).create();
+                .setNeutralButton("清除此配置密钥", null).create();
         dialog.setOnShowListener(ignored -> {
+            if (profileId == null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setVisibility(View.GONE);
+            else dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
+                    new AlertDialog.Builder(this).setTitle("清除此配置的 API 密钥？")
+                            .setMessage("密钥密文会从这条配置及当前 API 设置中移除；自定义请求头保留。")
+                            .setNegativeButton("取消", null)
+                            .setPositiveButton("清除", (d, w) -> {
+                                try {
+                                    AiConfigStore.clearProfileKey(this, profileId);
+                                    key.setText("");
+                                    toast("已清除此配置的密钥");
+                                } catch (Exception e) { toast("清除失败：" + safeError(e)); }
+                            }).show());
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String nameValue = configName.getText().toString().trim();
                 String baseValue = base.getText().toString().trim();
                 String modelValue = model.getText().toString().trim();
                 String keyValue = key.getText().toString();
@@ -1064,24 +1118,117 @@ public final class MainActivity extends Activity {
                         : reasoning.getSelectedItemPosition() == 2 ? "medium"
                         : reasoning.getSelectedItemPosition() == 3 ? "high" : "none";
                 try {
-                    ResponsesClient.endpoint(baseValue, modeValue);
-                    ResponsesClient.parseCustomHeaders(headersValue);
-                    if (modelValue.isEmpty() || modelValue.length() > 120) throw new IllegalArgumentException("模型名称不能为空且最多 120 字符");
-                    AiConfigStore.save(this, baseValue, modelValue, keyValue, modeValue, streaming.isChecked(), reasoningValue, headersValue);
-                    String savedKey = AiConfigStore.getKey(this);
-                    if (savedKey.isEmpty()) throw new IllegalArgumentException("请填写 API 密钥");
+                    String activeId = AiConfigStore.getActiveProfileId(this);
+                    boolean activate = profileId == null || profileId.equals(activeId);
+                    String savedId = AiConfigStore.saveProfile(this, profileId, nameValue, baseValue,
+                            modelValue, keyValue, modeValue, streaming.isChecked(), reasoningValue,
+                            headersValue, activate);
+                    String testKey = AiConfigStore.getProfileKey(this, savedId);
                     dialog.dismiss();
                     refreshSettingsPage();
-                    testAiConnection(baseValue, modelValue, savedKey, modeValue, streaming.isChecked(), reasoningValue, headersValue);
+                    testAiConnection(baseValue, modelValue, testKey, modeValue,
+                            streaming.isChecked(), reasoningValue, headersValue);
                 } catch (Exception e) { toast("保存失败：" + safeError(e)); }
             });
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
-                    new AlertDialog.Builder(this).setTitle("清除本机 API 密钥？")
-                            .setMessage("这会删除 API 密钥及其 Keystore 密文；单独保存的自定义请求头不会删除。")
-                            .setNegativeButton("取消", null)
-                            .setPositiveButton("清除", (d, w) -> { AiConfigStore.clearKey(this); key.setText(""); toast("已清除本机密钥"); })
-                            .show());
         });
+        dialog.show();
+    }
+
+    private void showApiProfilesDialog() {
+        final List<AiConfigStore.Profile> profiles;
+        final String activeId;
+        try {
+            profiles = AiConfigStore.getProfiles(this);
+            activeId = AiConfigStore.getActiveProfileId(this);
+        } catch (Exception e) {
+            new AlertDialog.Builder(this).setTitle("读取 API 配置历史失败")
+                    .setMessage("本机历史可能损坏。你可以取消后稍后重试，或清空全部 API 配置与密钥并重新添加；清空后无法恢复。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("清空并重设", (dialog, which) -> {
+                        try {
+                            AiConfigStore.resetAllProfiles(this);
+                            refreshSettingsPage();
+                            toast("API 配置历史已清空");
+                            showAiSettingsDialog(null, true);
+                        } catch (Exception resetError) {
+                            toast("无法清空 API 配置历史：" + safeError(resetError));
+                        }
+                    }).show();
+            return;
+        }
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(14), dp(8), dp(14), dp(8));
+        if (profiles.isEmpty()) {
+            content.addView(text("暂无 API 配置。点“新增配置”添加一个 API。", 14, MUTED, false));
+        }
+        final AlertDialog[] dialogRef = new AlertDialog[1];
+        for (AiConfigStore.Profile profile : profiles) {
+            LinearLayout card = settingsCard(content);
+            LinearLayout titleRow = new LinearLayout(this);
+            titleRow.setGravity(Gravity.CENTER_VERTICAL);
+            titleRow.addView(text(profile.name, 15, INK, true),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            titleRow.addView(text(profile.id.equals(activeId) ? "正在使用" : "已保存", 11,
+                    profile.id.equals(activeId) ? GREEN : MUTED, true));
+            card.addView(titleRow);
+            card.addView(text(profile.baseUrl + "\n" + profile.model + " · "
+                    + ("chat_completions".equals(profile.apiMode) ? "Chat Completions" : "Responses")
+                    + (profile.streaming ? " · 流式" : " · 非流式"), 12, MUTED, false));
+            LinearLayout actions = new LinearLayout(this);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
+            addSettingsAction(actions, profile.id.equals(activeId) ? "当前" : "切换", () -> {
+                if (profile.id.equals(activeId)) { toast("这条配置已经在使用"); return; }
+                try {
+                    AiConfigStore.activateProfile(this, profile.id);
+                    refreshSettingsPage();
+                    toast("已切换到“" + profile.name + "”");
+                } catch (Exception e) { toast("切换失败：" + safeError(e)); return; }
+                if (dialogRef[0] != null) dialogRef[0].dismiss();
+                showApiProfilesDialog();
+            }, false);
+            addSettingsAction(actions, "修改", () -> {
+                if (dialogRef[0] != null) dialogRef[0].dismiss();
+                showAiSettingsDialog(profile.id, false);
+            }, false);
+            addSettingsAction(actions, "删除", () -> new AlertDialog.Builder(this)
+                    .setTitle("删除 API 配置？")
+                    .setMessage("将删除“" + profile.name + "”及其加密保存的密钥。若它正在使用，会切换到另一条配置；若这是最后一条，当前 API 设置会清空。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("删除", (d, w) -> {
+                        try {
+                            AiConfigStore.deleteProfile(this, profile.id);
+                            refreshSettingsPage();
+                            toast("已删除 API 配置");
+                            if (dialogRef[0] != null) dialogRef[0].dismiss();
+                            showApiProfilesDialog();
+                        } catch (Exception e) { toast("删除失败：" + safeError(e)); }
+                    }).show(), true);
+            LinearLayout.LayoutParams actionsLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            actionsLp.topMargin = dp(8);
+            card.addView(actions, actionsLp);
+            card.setOnClickListener(v -> {
+                if (dialogRef[0] != null) dialogRef[0].dismiss();
+                showAiSettingsDialog(profile.id, false);
+            });
+            card.setClickable(true);
+            card.setFocusable(true);
+        }
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.addView(content);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("API 配置历史")
+                .setView(scroll).setPositiveButton("关闭", null).setNeutralButton("新增配置", null).create();
+        dialogRef[0] = dialog;
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            if (profiles.size() >= ApiConfigHistoryStore.MAX_ENTRIES) {
+                toast("已达到最多 " + ApiConfigHistoryStore.MAX_ENTRIES + " 条配置");
+                return;
+            }
+            dialog.dismiss();
+            showAiSettingsDialog(null, true);
+        }));
         dialog.show();
     }
 
