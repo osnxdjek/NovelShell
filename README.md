@@ -4,16 +4,17 @@
 
 ## 功能与当前范围
 
-- Android App：显示名称“说客”，包名 `com.novelshell.reader`，当前版本 1.3.2（versionCode 12），最低 API 23，目标 API 28。保留 versionCode 单调递增以便覆盖此前已交付的版本；项目英文名、包名和技术目录仍为 NovelShell。
+- Android App：显示名称“说客”，包名 `com.novelshell.reader`，当前版本 1.4.0（versionCode 13），最低 API 23，目标 API 28。保留 versionCode 单调递增以便覆盖此前已交付的版本；项目英文名、包名和技术目录仍为 NovelShell。
 - App 图标为独立的扇贝图案，与 ShuPage 的书本图标区分。
 - 可浏览用户选定的精确 HTTPS origin；导入或分析生成 SiteProfile 后，必须由用户明确确认 origin 才启用。外部资源可能仍由 WebView 页面加载，WebView 不等同于资源沙箱。
 - 运行时跨 origin 跳转不会弹出遮挡网页的对话框；授权提示固定显示在网页下方横条，出现时只压缩 WebView 可视高度，不覆盖网页，因此仍可翻动、点击和继续站内操作。GET 可授权后继续打开；表单提交需授权后回原页重新提交。
-- 1.2.0 起浏览器提供保守广告拦截：只按精确广告主机、有限路径/查询规则拦截资源和已知广告跳转；普通第三方资源、正文、站内导航和下载不走广告规则。取消未知外部跳转后，可记住该 HTTPS origin 并在下次静默拦截；设置页可关闭拦截或清除记忆。广告规则不进入 SiteProfile，也不执行 JavaScript 或检查响应正文。
-- 规则解析页可生成完整阅读/下载规则，须提供站点首页、一个章节页和同一本书且包含该章节链接的目录页。样本 URL 可自动读取或粘贴 HTML，每份 HTML 最多 240,000 字符；自动读取仅用 HTTPS、最多跟随 3 次同 origin 重定向，不运行样本脚本、不使用登录态，并按页面 charset 正确解码（含 GBK）。动态脚本页、验证码或受访问限制页面可能需要用户另给可用样本。
+- 广告拦截分为两类，开关互相独立：内置 URL 广告规则由全局开关控制；AI 生成且经用户审核保存的规则按当前站点独立开关控制。AI 候选只根据 App 本机静态章节/目录 HTML 中实际观察到的证据生成：DOM selector 只作用于精确样本页，资源规则只匹配本地样本观察到的精确 HTTPS URL；候选默认不采纳，审核保存后默认关闭，只由 App 固定执行器执行。规则不接受 AI 生成的 JavaScript、CSS、正则或 XPath，也不改变 crawler、下载或正文提取；动态广告无法保证拦截。普通第三方资源、正文、站内导航和下载不因广告规则而改写。Chinatnt 试点样本页 `https://www.chinatnt.net/book/23319/12022949.html` 仅用于试点，不据此编写站点硬编码规则，也不代表站点已验证。
+- 授权白名单按时间从新到旧显示站点名和记录时间；旧记录的时间显示为未知。支持删除单条记录及按站点批量删除；首页、样本页和内置站点 origin 受保护。升级时会把旧 AU文学 profile 的额外授权 origin 与时间记录迁入“书页（自定义授权）”配置，内置域仍受保护。
+- 规则解析页可生成完整阅读/下载规则，须提供站点首页、一个章节页和同一本书且包含该章节链接的目录页。样本 URL 可自动读取或粘贴 HTML，每份 HTML 最多 240,000 字符；自动读取仅用 HTTPS、最多跟随 3 次同 origin 重定向，不运行样本脚本、不使用登录态，并按页面 charset 正确解码（含 GBK）。本地样本预览可滚动查看。动态脚本页、验证码或受访问限制页面可能需要用户另给可用样本。
 - 1.3.1 修正完整规则生成的 selector 报错：错误会显示具体字段和被拒 selector；AI 提示提供 `h1`、`.style_h1`、`p.style_h1`、`#article p` 等允许示例，并明确禁止属性 selector、组合符和伪类。受限 selector 语法本身未放宽。
 - 1.3.2 处理模型把可见书名文本误填到可选 `book.title` 等字段的情况：应用只清空这些无法验证为 selector 的可选书籍字段，并在审核页显示提示；目录和章节必需 selector 不会自动修改。
 - AI API 设置支持 OpenAI-compatible Responses 或 Chat Completions、流式输出开关、推理强度（默认/低/中/高）、固定 User-Agent 与可选自定义请求头。API 配置历史最多保留 20 条，可新增、切换、修改和删除；删除当前项会切换到最近的其余配置，删除最后一项会清空当前 API 设置。旧版单配置首次读取时自动迁移为“默认配置”；若历史文件无法读取，API 配置历史页提供需用户确认的全部清空重设入口。配置名称、服务地址、模型等元数据保存在本机私有目录；每条配置的 API 密钥与自定义请求头以独立 AES-GCM 密文存入历史文件，密钥由 Android Keystore 管理。激活配置时同步到原有活动设置存储；活动密钥和请求头也继续 Keystore 加密。新增配置不会复制其他 API 的自定义请求头；自定义头逐行填写 `Name: value`，不能覆盖应用管理的 Authorization、Content-Type、Accept 等头；连通性测试只发送小型测试请求，只有用户主动分析时才发送 HTML 样本。
-- 点击顶部“站点”直接打开完整设置页：站点规则支持启用、编辑、上/下移动、删除；内置 ShuPage 规则不可编辑/删除。页面也提供 AI API 与下载设置入口和配置摘要。
+- 点击顶部“站点”直接打开完整设置页：站点规则支持启用、编辑、上/下移动、删除；内置站点名称为“书页”，其规则不可编辑/删除。页面也提供 AI API 与下载设置入口和配置摘要。
 - 站点规则设置提供“解析历史”：每次发起完整 AI 分析前，本机保存用户填写的名称、首页/章节/目录 URL 与可选 HTML；成功结果的 SiteProfile JSON 与实际用于验证的章节/目录 HTML 样本，会在审核页打开前以本机私有文件持久化。关闭或取消审核不丢结果，可直接从历史重新审核已存 JSON（不再调用 AI），或恢复原输入重新解析；支持全选/全不选和批量删除。最多保留最近 30 条；历史仅存应用私有目录，不包含 API 密钥或请求头。
 - 自定义 Profile v1/v2 均支持同源浏览和基于章节规则的纯净阅读、上一章/下一章；v1 旧配置继续读取，缺少下载字段时视为未启用下载，需编辑或重新生成 v2 才能开启。v2 下载需有章节样本及 `chapter.title/content`；段落选择器 `chapter.paragraph` 可为空，表示提取整个正文容器。
 - v2 通用下载使用静态 HTML 和 Profile 规则，支持目录分页、去重、1–32 并发、暂停续传及 SAF 输出；受 `download.max_catalog_pages` 与 `download.max_chapters` 上限约束。导出失败的任务会保留在书架供重试。动态脚本生成的目录/正文、登录或访问限制页面不支持，也不会绕过。旧版 ShuPage 下载继续使用其专用 DOM/JS bridge；该桥仍假设可信站点未被恶意篡改，不能宣称对受控 origin 内任意脚本安全。
@@ -23,6 +24,22 @@
 - Agent Skill：[`skills/novel-site-analysis/SKILL.md`](skills/novel-site-analysis/SKILL.md)。Skill 与 App 共用 SiteProfile v1/v2 合约；完整生成默认输出单个裸 JSON，便于粘贴导入。
 
 用户提供的候选示例站点仅用于说明目标页面类型，不是已验证的 Profile 或授权清单：`https://shu9999.com/`、`http://www.xbotaodz.info/`、`https://www.chinatnt.net/`、`https://www.bqg227.cc/`、`https://www.bqg5555.com/`、`https://www.xdianding.cc/`。App 的 v1/v2 Profile 仅接受 HTTPS origin；HTTP 地址不会自动升级或获信任。
+
+## v1.4.0 GitHub Release 文案
+
+**Title：** 说客（NovelShell）v1.4.0 — 站点 AI 广告候选与授权管理
+
+**Notes：**
+
+```markdown
+## v1.4.0
+
+- 内置站点名称为“书页”，内置 URL 广告规则提供独立的全局开关。
+- 新增 AI 广告候选审核：候选依据本机静态章节/目录 HTML 中实际观察到的证据，包括限定在精确样本页的 DOM selector 与允许 HTTPS 资源 URL 中的精确匹配；默认不采纳，审核保存后默认关闭，仅由 App 固定执行器执行。
+- AI 广告规则不接受 JavaScript、CSS、正则或 XPath，也不改变 crawler、下载或正文提取；动态广告无法保证拦截。
+- 授权白名单按时间从新到旧显示站点名和记录时间，支持单项及按站点批量删除；首页、样本页和内置站点 origin 受保护。旧版 AU文学 的额外授权与时间迁入“书页（自定义授权）”，旧记录时间未知。
+- 本地样本预览支持滚动。
+```
 
 ## SiteProfile 与安全边界
 
@@ -36,7 +53,7 @@
 bash build.sh
 ```
 
-脚本手工调用 aapt、javac、D8、zipalign 和 apksigner，生成 `build/NovelShell.apk`；若 `/sdcard/Download/DSH-Go` 存在，则按版本复制为 `/sdcard/Download/DSH-Go/NovelShell/NovelShell-v1.3.2.apk`。源码包和 Skill 交付文件也使用 `NovelShell-source-v<版本>.zip`、`novel-site-analysis-SKILL-v<版本>.md` 命名。随机签名密码和本地 keystore 存在被忽略的 `build/`；此签名用于本地测试，不是可移交/Play 发布证书。需要同一证书更新时，请自行安全保存密钥与密码。可用 `NOVELSHELL_VERSION_NAME`、`NOVELSHELL_VERSION_CODE`、`NOVELSHELL_KEYSTORE`、`NOVELSHELL_KEY_ALIAS`、`NOVELSHELL_KEYSTORE_PASSWORD` 和 `NOVELSHELL_DELIVERY_DIR` 覆盖默认值。
+脚本手工调用 aapt、javac、D8、zipalign 和 apksigner，生成 `build/NovelShell.apk`；若 `/sdcard/Download/DSH-Go` 存在，则按版本复制为 `/sdcard/Download/DSH-Go/NovelShell/NovelShell-v1.4.0.apk`。源码包和 Skill 交付文件也使用 `NovelShell-source-v<版本>.zip`、`novel-site-analysis-SKILL-v<版本>.md` 命名。随机签名密码和本地 keystore 存在被忽略的 `build/`；此签名用于本地测试，不是可移交/Play 发布证书。需要同一证书更新时，请自行安全保存密钥与密码。可用 `NOVELSHELL_VERSION_NAME`、`NOVELSHELL_VERSION_CODE`、`NOVELSHELL_KEYSTORE`、`NOVELSHELL_KEY_ALIAS`、`NOVELSHELL_KEYSTORE_PASSWORD` 和 `NOVELSHELL_DELIVERY_DIR` 覆盖默认值。
 
 构建/签名通过不代表完成实体设备验证。当前环境没有可用 ADB/模拟器；首次使用仍需在目标设备验证 WebView、Keystore、SAF 及目录授权。
 

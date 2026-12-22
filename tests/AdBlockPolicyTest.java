@@ -24,6 +24,8 @@ public final class AdBlockPolicyTest {
         blocked.add("https://jbn8aqf3k.com");
         check(AdBlockPolicy.shouldBlockNavigation("https://jbn8aqf3k.com/a?akey=1", blocked), "cancelled origin quarantine");
         check(AdBlockPolicy.shouldBlockResource("https://jbn8aqf3k.com/a/banner.png", blocked), "cancelled origin resource quarantine");
+        check(AdBlockPolicy.shouldBlockResource("http://jbn8aqf3k.com:80/cdn.js", blocked),
+                "HTTP :80 resources match the cancelled HTTPS candidate origin");
         check(!AdBlockPolicy.shouldBlockNavigation("https://novel.example/chapter/1.html", blocked), "normal chapter navigation");
         System.out.println("AdBlockPolicyTest: " + checks + " checks passed");
     }

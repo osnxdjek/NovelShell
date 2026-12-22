@@ -18,10 +18,11 @@ public final class SourceName {
     private SourceName() {}
 
     public static String resolve(String pageUrl, String logo, String pageTitle) {
+        URI uri = siteUri(pageUrl);
         String name = validName(logo);
+        if (uri != null && (name.isEmpty() || "AU文学".equals(name))) return "书页";
         if (!name.isEmpty()) return name;
 
-        URI uri = siteUri(pageUrl);
         if (uri == null) return DEFAULT_NAME;
 
         String path = uri.getPath(); // URI decodes UTF-8 percent escapes; '+' stays literal.
@@ -32,8 +33,9 @@ public final class SourceName {
         }
 
         name = titleSource(pageTitle);
+        if (uri != null && "AU文学".equals(name)) return "书页";
         if (!name.isEmpty()) return name;
-        return path == null || path.isEmpty() || "/".equals(path) ? "AU文学" : DEFAULT_NAME;
+        return path == null || path.isEmpty() || "/".equals(path) ? "书页" : DEFAULT_NAME;
     }
 
     private static URI siteUri(String value) {

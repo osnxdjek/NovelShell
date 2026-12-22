@@ -26,6 +26,12 @@ description: Analyze user-provided novel-site URLs or HTML and produce an import
 
 不得仅因 URL 出现在此处就自动信任 origin。Profile 仅允许 HTTPS；HTTP 地址不会自动升级。以上站点的页面结构、selector 和兼容性均未由此 Skill 声明为已验证。
 
+## 广告候选边界
+
+本 Skill 只生成 SiteProfile，不生成、猜测或输出广告规则。App 的 AI 广告候选流程与 SiteProfile 分开：候选只能依据 App 本机静态章节/目录 HTML 中实际观察到的证据；DOM selector 仅从带广告标记的 id/class 提名，并逐条绑定其实际出现的 chapter/catalog 类型与精确样本 URL；资源规则仅匹配本地样本观察到的精确 HTTPS 资源 URL。候选默认不采纳，用户审核并保存后规则默认关闭；只由 App 固定执行器处理，不接受 AI 生成的 JavaScript、CSS、正则或 XPath，也不改变 crawler、下载或正文提取。动态广告无法保证拦截。
+
+试点样本页 `https://www.chinatnt.net/book/23319/12022949.html` 仅用于试点，不是授权、已验证结论或通用规则证据；不得仅凭该 URL 推断广告规则，也不得为 chinatnt 编写站点硬编码规则。
+
 ## SiteProfile v1/v2 合约
 
 Schema：`site-profile.schema.json`。根对象必须严格使用对应版本的字段，不得有未知键。

@@ -38,6 +38,8 @@ public final class AdBlockPolicy {
     private AdBlockPolicy() {}
 
     public static boolean shouldBlockResource(String value, Set<String> blockedOrigins) {
+        String quarantineOrigin = NavigationTarget.canonicalQuarantineOrigin(value);
+        if (quarantineOrigin != null && blockedOrigins != null && blockedOrigins.contains(quarantineOrigin)) return true;
         String origin = canonicalOrigin(value);
         if (origin == null) return false;
         if (blockedOrigins != null && blockedOrigins.contains(origin)) return true;
