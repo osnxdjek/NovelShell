@@ -27,6 +27,9 @@ public final class AiAdRuleStoreTest {
                 .put("page_types", new JSONArray().put("chapter")));
         JSONObject rules = new JSONObject().put("hide_selectors", new JSONArray().put(".ad-banner"))
                 .put("block_urls", new JSONArray().put("https://store.example/static/ad.js"))
+                .put("block_url_scopes", new JSONArray().put(new JSONObject()
+                        .put("url", "https://store.example/static/ad.js")
+                        .put("page_types", new JSONArray().put("chapter"))))
                 .put("hide_page_types", new JSONArray().put("chapter"))
                 .put("hide_selector_scopes", selectorScopes)
                 .put("chapter_sample_url", "https://store.example/chapter.html");
@@ -40,6 +43,8 @@ public final class AiAdRuleStoreTest {
         check("chapter".equals(fresh.getJSONArray("hide_selector_scopes").getJSONObject(0)
                         .getJSONArray("page_types").getString(0)),
                 "selector scope survives persistence");
+        check("https://store.example/static/ad.js".equals(fresh.getJSONArray("block_url_scopes")
+                        .getJSONObject(0).getString("url")), "resource URL scope survives persistence");
         check(store.getEnabled(profile) == null, "disabled bundle is not returned as enabled");
 
         check(store.setEnabled(profile, true), "fresh bundle can be enabled");
@@ -70,6 +75,15 @@ public final class AiAdRuleStoreTest {
         try {
             store.save(profile("wrong scope"), wrongScope);
             throw new AssertionError("wrong chapter sample scope should be rejected");
+        } catch (IOException expected) { checks++; }
+
+        JSONObject wrongUrlScope = new JSONObject(rules.toString());
+        wrongUrlScope.put("block_url_scopes", new JSONArray().put(new JSONObject()
+                .put("url", "https://store.example/static/ad.js")
+                .put("page_types", new JSONArray().put("catalog"))));
+        try {
+            store.save(profile("wrong resource page type"), wrongUrlScope);
+            throw new AssertionError("resource URL outside its reviewed sample scope should be rejected");
         } catch (IOException expected) { checks++; }
 
         JSONObject wrongPageScope = new JSONObject(rules.toString());

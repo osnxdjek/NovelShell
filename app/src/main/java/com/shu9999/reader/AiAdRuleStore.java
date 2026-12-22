@@ -57,6 +57,7 @@ public final class AiAdRuleStore {
         JSONArray urls = approvedRules.optJSONArray("block_urls");
         JSONArray rawPageTypes = approvedRules.optJSONArray("hide_page_types");
         JSONArray rawSelectorScopes = approvedRules.optJSONArray("hide_selector_scopes");
+        JSONArray rawUrlScopes = approvedRules.optJSONArray("block_url_scopes");
         if (selectors == null || urls == null || (selectors.length() == 0 && urls.length() == 0)
                 || selectors.length() > AiAdRulePolicy.MAX_SELECTED_SELECTORS
                 || urls.length() > AiAdRulePolicy.MAX_SELECTED_URLS) {
@@ -73,9 +74,11 @@ public final class AiAdRuleStore {
         }
         JSONArray safeUrls = new JSONArray();
         unique.clear();
+        java.util.HashSet<String> urlSet = new java.util.HashSet<>();
         for (int i = 0; i < urls.length(); i++) {
             String url = urls.optString(i, "");
             if (!url.equals(AiAdRulePolicy.canonicalExactHttpsUrl(url)) || !unique.add(url)) throw new IOException("AI 广告 URL 无效");
+            urlSet.add(url);
             safeUrls.put(url);
         }
         JSONArray safePageTypes = new JSONArray();
@@ -89,6 +92,43 @@ public final class AiAdRuleStore {
         }
         String chapterSampleUrl = approvedRules.optString("chapter_sample_url", "");
         String catalogSampleUrl = approvedRules.optString("catalog_sample_url", "");
+        if (urls.length() > 0 && (rawUrlScopes == null || rawUrlScopes.length() != urls.length())) {
+            throw new IOException("资源拦截规则缺少逐 URL 样本页面作用域");
+        }
+        JSONArray safeUrlScopes = new JSONArray();
+        java.util.HashSet<String> scopedUrls = new java.util.HashSet<>();
+        for (int i = 0; rawUrlScopes != null && i < rawUrlScopes.length(); i++) {
+            JSONObject scope = rawUrlScopes.optJSONObject(i);
+            String url = scope == null ? "" : scope.optString("url", "");
+            JSONArray pageTypes = scope == null ? null : scope.optJSONArray("page_types");
+            if (!urlSet.contains(url) || !scopedUrls.add(url) || pageTypes == null || pageTypes.length() == 0) {
+                throw new IOException("AI 广告 URL 样本作用域无效");
+            }
+            JSONArray safeScopeTypes = new JSONArray();
+            java.util.HashSet<String> localTypes = new java.util.HashSet<>();
+            for (int j = 0; j < pageTypes.length(); j++) {
+                String pageType = pageTypes.optString(j, "");
+                if (!pageTypeSet.contains(pageType) || !localTypes.add(pageType)) throw new IOException("AI URL 页类型不属于已审核样本");
+                if ("chapter".equals(pageType)) {
+                    String profileSample = profile.optJSONObject("sample") == null ? ""
+                            : profile.optJSONObject("sample").optString("page_url", "");
+                    String chapterCanonical = AiAdRulePolicy.canonicalExactHttpsUrl(chapterSampleUrl);
+                    if (chapterCanonical == null || !chapterCanonical.equals(AiAdRulePolicy.canonicalExactHttpsUrl(profileSample))) {
+                        throw new IOException("章节资源规则必须绑定到 SiteProfile 的精确样本 URL");
+                    }
+                } else if ("catalog".equals(pageType)) {
+                    String catalogCanonical = AiAdRulePolicy.canonicalExactHttpsUrl(catalogSampleUrl);
+                    if (catalogCanonical == null || !catalogCanonical.equals(catalogSampleUrl)
+                            || !SiteProfileValidator.isAllowedUrl(profile, catalogCanonical)) {
+                        throw new IOException("目录资源规则必须绑定到已授权的精确样本 URL");
+                    }
+                } else throw new IOException("AI 广告 URL 页类型无效");
+                safeScopeTypes.put(pageType);
+            }
+            try { safeUrlScopes.put(new JSONObject().put("url", url).put("page_types", safeScopeTypes)); }
+            catch (Exception e) { throw new IOException("无法验证 AI URL 页面作用域", e); }
+        }
+        if (scopedUrls.size() != urls.length()) throw new IOException("AI 广告 URL 作用域不完整");
         if (selectors.length() > 0 && (safePageTypes.length() == 0 || rawSelectorScopes == null
                 || rawSelectorScopes.length() != selectors.length())) {
             throw new IOException("DOM 隐藏规则缺少逐 selector 样本页面作用域");
@@ -142,6 +182,7 @@ public final class AiAdRuleStore {
                      .put("hide_selectors", safeSelectors).put("block_urls", safeUrls)
                      .put("hide_page_types", safePageTypes)
                      .put("hide_selector_scopes", safeSelectorScopes)
+                     .put("block_url_scopes", safeUrlScopes)
                     .put("chapter_sample_url", chapterSampleUrl)
                     .put("catalog_sample_url", catalogSampleUrl);
             synchronized (LOCK) {

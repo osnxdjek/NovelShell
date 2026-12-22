@@ -38,25 +38,34 @@ public final class AnalysisHistoryStore {
         public final String profileJson;
         public final String draftJson;
         public final String adRulesJson;
+        public final String adCandidatesJson;
 
         public Entry(String id, long updatedAt, String name, String homeUrl, String chapterUrl,
                      String catalogUrl, String chapterHtml, String catalogHtml,
                      String profileJson, String draftJson) {
             this(id, updatedAt, name, homeUrl, chapterUrl, catalogUrl, chapterHtml, catalogHtml,
-                    "", "", profileJson, draftJson, "");
+                    "", "", profileJson, draftJson, "", "");
         }
 
         public Entry(String id, long updatedAt, String name, String homeUrl, String chapterUrl,
                      String catalogUrl, String chapterHtml, String catalogHtml,
                      String sampledChapterHtml, String sampledCatalogHtml, String profileJson, String draftJson) {
             this(id, updatedAt, name, homeUrl, chapterUrl, catalogUrl, chapterHtml, catalogHtml,
-                    sampledChapterHtml, sampledCatalogHtml, profileJson, draftJson, "");
+                    sampledChapterHtml, sampledCatalogHtml, profileJson, draftJson, "", "");
+        }
+
+        public Entry(String id, long updatedAt, String name, String homeUrl, String chapterUrl,
+                     String catalogUrl, String chapterHtml, String catalogHtml,
+                      String sampledChapterHtml, String sampledCatalogHtml, String profileJson,
+                      String draftJson, String adRulesJson) {
+            this(id, updatedAt, name, homeUrl, chapterUrl, catalogUrl, chapterHtml, catalogHtml,
+                    sampledChapterHtml, sampledCatalogHtml, profileJson, draftJson, adRulesJson, "");
         }
 
         public Entry(String id, long updatedAt, String name, String homeUrl, String chapterUrl,
                      String catalogUrl, String chapterHtml, String catalogHtml,
                      String sampledChapterHtml, String sampledCatalogHtml, String profileJson,
-                     String draftJson, String adRulesJson) {
+                     String draftJson, String adRulesJson, String adCandidatesJson) {
             this.id = safe(id);
             this.updatedAt = updatedAt;
             this.name = safe(name);
@@ -70,6 +79,7 @@ public final class AnalysisHistoryStore {
             this.profileJson = safe(profileJson);
             this.draftJson = safe(draftJson);
             this.adRulesJson = safe(adRulesJson);
+            this.adCandidatesJson = safe(adCandidatesJson);
         }
 
         public boolean hasProfile() { return !profileJson.isEmpty(); }
@@ -80,7 +90,7 @@ public final class AnalysisHistoryStore {
                     .put("chapter_html", chapterHtml).put("catalog_html", catalogHtml)
                     .put("sampled_chapter_html", sampledChapterHtml).put("sampled_catalog_html", sampledCatalogHtml)
                     .put("profile_json", profileJson).put("draft_json", draftJson)
-                    .put("ad_rules_json", adRulesJson);
+                    .put("ad_rules_json", adRulesJson).put("ad_candidates_json", adCandidatesJson);
         }
 
         private static Entry fromJson(JSONObject value) {
@@ -90,7 +100,7 @@ public final class AnalysisHistoryStore {
                     value.optString("chapter_html", ""), value.optString("catalog_html", ""),
                     value.optString("sampled_chapter_html", ""), value.optString("sampled_catalog_html", ""),
                     value.optString("profile_json", ""), value.optString("draft_json", ""),
-                    value.optString("ad_rules_json", ""));
+                    value.optString("ad_rules_json", ""), value.optString("ad_candidates_json", ""));
         }
 
         private static String safe(String value) { return value == null ? "" : value; }
@@ -125,7 +135,8 @@ public final class AnalysisHistoryStore {
                 sameInput ? previous.sampledCatalogHtml : "",
                 sameInput ? previous.profileJson : input.profileJson,
                 sameInput ? previous.draftJson : input.draftJson,
-                sameInput ? previous.adRulesJson : "");
+                sameInput ? previous.adRulesJson : "",
+                "");
         entries.add(saved);
         sortAndTrim(entries);
         writeEntries(entries);
@@ -146,7 +157,26 @@ public final class AnalysisHistoryStore {
                 Entry updated = new Entry(old.id, System.currentTimeMillis(), old.name, old.homeUrl,
                         old.chapterUrl, old.catalogUrl, old.chapterHtml, old.catalogHtml,
                         old.sampledChapterHtml, old.sampledCatalogHtml, old.profileJson,
-                        old.draftJson, adRulesJson);
+                        old.draftJson, adRulesJson, old.adCandidatesJson);
+                entries.set(i, updated);
+                sortAndTrim(entries);
+                writeEntries(entries);
+                return updated;
+            }
+        }
+        throw new IOException("解析历史记录不存在，可能已被删除");
+    }
+
+    /** Persist bounded, sanitized candidate evidence for direct offline review from this record. */
+    public synchronized Entry saveAdCandidates(String id, String adCandidatesJson) throws IOException {
+        ArrayList<Entry> entries = readEntries();
+        for (int i = 0; i < entries.size(); i++) {
+            Entry old = entries.get(i);
+            if (old.id.equals(id)) {
+                Entry updated = new Entry(old.id, System.currentTimeMillis(), old.name, old.homeUrl,
+                        old.chapterUrl, old.catalogUrl, old.chapterHtml, old.catalogHtml,
+                        old.sampledChapterHtml, old.sampledCatalogHtml, old.profileJson,
+                        old.draftJson, old.adRulesJson, adCandidatesJson);
                 entries.set(i, updated);
                 sortAndTrim(entries);
                 writeEntries(entries);
@@ -166,7 +196,7 @@ public final class AnalysisHistoryStore {
                         old.chapterUrl, old.catalogUrl, old.chapterHtml, old.catalogHtml,
                         old.chapterHtml.trim().isEmpty() ? chapterHtml : old.sampledChapterHtml,
                         old.catalogHtml.trim().isEmpty() ? catalogHtml : old.sampledCatalogHtml,
-                        old.profileJson, old.draftJson, old.adRulesJson);
+                        old.profileJson, old.draftJson, old.adRulesJson, old.adCandidatesJson);
                 entries.set(i, updated);
                 sortAndTrim(entries);
                 writeEntries(entries);
@@ -203,7 +233,7 @@ public final class AnalysisHistoryStore {
                         old.chapterUrl, old.catalogUrl, old.chapterHtml, old.catalogHtml,
                         old.sampledChapterHtml, old.sampledCatalogHtml,
                         setProfile ? profileJson : old.profileJson,
-                        draftJson == null ? old.draftJson : draftJson, old.adRulesJson);
+                        draftJson == null ? old.draftJson : draftJson, old.adRulesJson, old.adCandidatesJson);
                 entries.set(i, updated);
                 sortAndTrim(entries);
                 writeEntries(entries);

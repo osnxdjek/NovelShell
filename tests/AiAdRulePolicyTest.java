@@ -13,6 +13,9 @@ public final class AiAdRulePolicyTest {
         testDifferentSelectorsKeepIndependentPageScopes();
         testBookAndDownloadSelectorsAreProtected();
         testUnknownStatusAndExactResourceUrls();
+        testRuntimeUrlsAreRedactedAndSelectedById();
+        testRuntimeIdsDoNotCollideAcrossSamples();
+        testRuntimeUrlsAreRemovedButStaticRulesRemainInHistory();
         System.out.println("AiAdRulePolicyTest: " + checks + " checks passed");
     }
 
@@ -136,6 +139,9 @@ public final class AiAdRulePolicyTest {
                 candidates, profile, html, "");
         check(observed.equals(ready.getJSONArray("block_urls").getString(0)),
                 "exact observed HTTPS URL is accepted");
+        check("chapter".equals(ready.getJSONArray("block_url_scopes").getJSONObject(0)
+                        .getJSONArray("page_types").getString(0)),
+                "resource URL scope is derived from the exact observed chapter evidence");
         expectFailure("external URL is rejected when not observed", new Action() {
             @Override public void run() throws Exception {
                 AiAdRulePolicy.validateSelection(
@@ -193,13 +199,137 @@ public final class AiAdRulePolicyTest {
         });
     }
 
+    private static void testRuntimeUrlsAreRedactedAndSelectedById() throws Exception {
+        String chapterUrl = "https://site.example/chapter.html?sample_session=metadata-secret";
+        String rawUrl = "https://opx.example/tg.htm?channel=private-secret-987";
+        JSONObject inventory = AiAdRulePolicy.collectCandidates(
+                "<main id='content'>正文</main>", chapterUrl, "", "https://site.example/catalog.html");
+        JSONObject merged = AiAdRulePolicy.mergeRenderedResources(inventory, chapterUrl, "chapter",
+                java.util.Collections.singletonList(rawUrl));
+        JSONObject modelView = AiAdRulePolicy.candidatesForModel(merged);
+        String modelJson = modelView.toString();
+        check(!modelJson.contains("private-secret-987") && !modelJson.contains("channel=")
+                        && !modelJson.contains("sample_session") && !modelJson.contains("metadata-secret"),
+                "runtime URL and duplicate sample URL query keys/values are absent from AI candidate JSON");
+        JSONObject modelCandidate = modelView.getJSONArray("resource_candidates").getJSONObject(0);
+        check(!modelCandidate.has("url") && modelCandidate.has("candidate_id")
+                        && !modelCandidate.has("sample_url")
+                        && "https://opx.example/tg.htm?[query omitted]".equals(modelCandidate.getString("url_hint")),
+                "AI receives only an opaque candidate ID, page type, and query-redacted URL hint");
+        String id = modelCandidate.getString("candidate_id");
+        JSONObject selected = AiAdRulePolicy.validateSelection(
+                new JSONObject().put("version", 1).put("status", "ready")
+                        .put("hide_selectors", new JSONArray()).put("block_urls", new JSONArray())
+                        .put("block_resource_ids", new JSONArray().put(id)),
+                merged, profile("#content"), "<main id='content'>正文</main>", "");
+        check(rawUrl.equals(selected.getJSONArray("block_urls").getString(0)),
+                "the validated local ID maps to the exact raw URL only on-device");
+        expectFailure("AI cannot return a guessed raw runtime URL", new Action() {
+            @Override public void run() throws Exception {
+                AiAdRulePolicy.validateSelection(
+                        new JSONObject().put("version", 1).put("status", "ready")
+                                .put("hide_selectors", new JSONArray()).put("block_urls", new JSONArray().put(rawUrl))
+                                .put("block_resource_ids", new JSONArray()),
+                        merged, profile("#content"), "<main id='content'>正文</main>", "");
+            }
+        });
+    }
+
+    private static void testRuntimeIdsDoNotCollideAcrossSamples() throws Exception {
+        String chapterUrl = "https://site.example/chapter.html";
+        String catalogUrl = "https://site.example/catalog.html";
+        String chapterResource = "https://ads.example/chapter/ad.htm?channel=chapter-secret";
+        String catalogResource = "https://cdn.example/catalog/banner.js?slot=catalog-secret";
+        JSONObject inventory = AiAdRulePolicy.collectCandidates(
+                "<main id='content'>正文</main>", chapterUrl,
+                "<ul id='contents'>目录</ul>", catalogUrl);
+        inventory = AiAdRulePolicy.mergeRenderedResources(inventory, chapterUrl, "chapter",
+                java.util.Collections.singletonList(chapterResource));
+        inventory = AiAdRulePolicy.mergeRenderedResources(inventory, catalogUrl, "catalog",
+                java.util.Collections.singletonList(catalogResource));
+        JSONObject modelView = AiAdRulePolicy.candidatesForModel(inventory);
+        JSONArray candidates = modelView.getJSONArray("resource_candidates");
+        JSONObject chapterCandidate = candidates.getJSONObject(0);
+        JSONObject catalogCandidate = candidates.getJSONObject(1);
+        String chapterId = chapterCandidate.getString("candidate_id");
+        String catalogId = catalogCandidate.getString("candidate_id");
+        check(!chapterId.equals(catalogId), "chapter and catalog capture IDs are globally unique within one analysis");
+        check(!modelView.toString().contains("chapter-secret") && !modelView.toString().contains("catalog-secret"),
+                "query values remain absent from both-page AI evidence");
+        JSONObject accepted = AiAdRulePolicy.validateSelection(
+                new JSONObject().put("version", 1).put("status", "ready")
+                        .put("hide_selectors", new JSONArray()).put("block_urls", new JSONArray())
+                        .put("block_resource_ids", new JSONArray().put(chapterId).put(catalogId)),
+                inventory, profile("#content"), "<main id='content'>正文</main>", "<ul id='contents'>目录</ul>");
+        JSONArray urls = accepted.getJSONArray("block_urls");
+        JSONArray scopes = accepted.getJSONArray("block_url_scopes");
+        check(urls.length() == 2 && chapterResource.equals(urls.getString(0))
+                        && catalogResource.equals(urls.getString(1)),
+                "each candidate ID maps to its own original exact URL");
+        check("chapter".equals(scopes.getJSONObject(0).getJSONArray("page_types").getString(0))
+                        && "catalog".equals(scopes.getJSONObject(1).getJSONArray("page_types").getString(0)),
+                "runtime ID mapping preserves exact chapter/catalog scope");
+
+        String sharedResource = "https://shared-cdn.example/banner.js?slot=shared";
+        JSONObject shared = AiAdRulePolicy.collectCandidates(
+                "<main id='content'>正文</main>", chapterUrl, "<ul id='contents'>目录</ul>", catalogUrl);
+        shared = AiAdRulePolicy.mergeRenderedResources(shared, chapterUrl, "chapter",
+                java.util.Collections.singletonList(sharedResource));
+        shared = AiAdRulePolicy.mergeRenderedResources(shared, catalogUrl, "catalog",
+                java.util.Collections.singletonList(sharedResource));
+        JSONObject sharedCandidate = find(shared.getJSONArray("resource_candidates"), "url", sharedResource);
+        check(sharedCandidate != null && sharedCandidate.getJSONArray("found_on").length() == 2,
+                "the same runtime URL observed on both samples retains both page types");
+        JSONObject sharedAccepted = AiAdRulePolicy.validateSelection(
+                new JSONObject().put("version", 1).put("status", "ready")
+                        .put("hide_selectors", new JSONArray()).put("block_urls", new JSONArray())
+                        .put("block_resource_ids", new JSONArray().put(sharedCandidate.getString("id"))),
+                shared, profile("#content"), "<main id='content'>正文</main>", "<ul id='contents'>目录</ul>");
+        check(sharedAccepted.getJSONArray("block_url_scopes").getJSONObject(0).getJSONArray("page_types").length() == 2,
+                "selected shared runtime resource is scoped to both observed sample pages");
+    }
+
+    private static void testRuntimeUrlsAreRemovedButStaticRulesRemainInHistory() throws Exception {
+        String chapterUrl = "https://site.example/chapter.html";
+        String staticUrl = "https://site.example/ads/banner.js";
+        String runtimeUrl = "https://opx.example/tg.htm?channel=do-not-persist";
+        String chapterHtml = "<main id='content'>正文</main><aside class='ad-banner'>广告</aside>"
+                + "<script src='/ads/banner.js'></script>";
+        JSONObject statics = AiAdRulePolicy.collectCandidates(chapterHtml, chapterUrl, "",
+                "https://site.example/catalog.html");
+        JSONObject merged = AiAdRulePolicy.mergeRenderedResources(statics, chapterUrl, "chapter",
+                java.util.Collections.singletonList(runtimeUrl));
+        JSONObject modelView = AiAdRulePolicy.candidatesForModel(merged);
+        String runtimeId = modelView.getJSONArray("resource_candidates").getJSONObject(1).getString("candidate_id");
+        JSONObject selectedInput = rules("ready", new JSONArray().put(".ad-banner"), new JSONArray().put(staticUrl));
+        selectedInput.put("block_resource_ids", new JSONArray().put(runtimeId));
+        JSONObject selected = AiAdRulePolicy.validateSelection(selectedInput, merged, profile("#content"), chapterHtml, "");
+        JSONObject history = AiAdRulePolicy.withoutRuntimeRulesForHistory(selected, statics);
+        check(history.getJSONArray("hide_selectors").length() == 1
+                        && ".ad-banner".equals(history.getJSONArray("hide_selectors").getString(0)),
+                "static DOM selector suggestions remain available for history review");
+        check(history.getJSONArray("block_urls").length() == 1
+                        && staticUrl.equals(history.getJSONArray("block_urls").getString(0)),
+                "static exact URLs remain available for history review");
+        check(history.getJSONArray("block_url_scopes").length() == 1
+                        && !history.toString().contains(runtimeUrl)
+                        && !history.toString().contains("do-not-persist")
+                        && !history.has("block_resource_ids"),
+                "runtime-only URL, query, and candidate ID are excluded from history");
+        JSONObject restored = AiAdRulePolicy.validateSelection(history, statics, profile("#content"), chapterHtml, "");
+        check(restored.getJSONArray("block_urls").length() == 1
+                        && "chapter".equals(restored.getJSONArray("block_url_scopes").getJSONObject(0)
+                        .getJSONArray("page_types").getString(0)),
+                "static-only history rules can be revalidated and their scopes are recomputed");
+    }
+
     private static JSONObject profile(String contentSelector) {
         return new JSONObject().put("chapter", new JSONObject().put("content", contentSelector));
     }
 
     private static JSONObject rules(String status, JSONArray selectors, JSONArray urls) {
         return new JSONObject().put("version", 1).put("status", status)
-                .put("hide_selectors", selectors).put("block_urls", urls);
+                .put("hide_selectors", selectors).put("block_urls", urls).put("block_resource_ids", new JSONArray());
     }
 
     private static JSONObject find(JSONArray values, String key, String expected) {

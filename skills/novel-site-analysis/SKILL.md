@@ -28,7 +28,7 @@ description: Analyze user-provided novel-site URLs or HTML and produce an import
 
 ## 广告候选边界
 
-本 Skill 只生成 SiteProfile，不生成、猜测或输出广告规则。App 的 AI 广告候选流程与 SiteProfile 分开：候选只能依据 App 本机静态章节/目录 HTML 中实际观察到的证据；DOM selector 仅从带广告标记的 id/class 提名，并逐条绑定其实际出现的 chapter/catalog 类型与精确样本 URL；资源规则仅匹配本地样本观察到的精确 HTTPS 资源 URL。候选默认不采纳，用户审核并保存后规则默认关闭；只由 App 固定执行器处理，不接受 AI 生成的 JavaScript、CSS、正则或 XPath，也不改变 crawler、下载或正文提取。动态广告无法保证拦截。
+本 Skill 只生成 SiteProfile，不生成、猜测或输出广告规则。App 的 AI 广告候选流程与 SiteProfile 分开：候选可依据 App 本机静态章节/目录 HTML；若用户在 App 分析页明确同意，也可附加一次对完全匹配样本页的 WebView 请求观察。运行期 URL 只保留在内存供本次 AI 分类，不写入解析历史；最多 64 条、最长 120 秒；主页面加载完成后继续观察 10 秒，仅采集 API 21+ 能确认的 HTTPS 非主框架请求。运行期资源的 query key/value 不发给 AI（hint 显示 query omitted），但用户输入的章节/目录样本 URL（含其自身 query）及 HTML 仍会作为常规解析输入发送。运行期百分号编码路径、常见凭据标记和明显 token-like host/path 会被拒绝；这仍不能识别任意自定义 host/path 里的短秘密，用户不要在登录态或带个人标识页面开启。回调可能包含 iframe，WebView 不提供 initiator/请求代次，不能证明请求由顶层页直接发起；API 23 模糊 String 回调不采集。SPA 顶层 URL 通过 100ms 轮询做 best-effort作用域核对，极短路由跳转可能漏检。DOM selector 仅从带广告标记的 id/class 提名，并逐条绑定其实际出现的 chapter/catalog 类型与精确样本 URL；资源规则仅匹配样本上实际观察到的精确 HTTPS URL并绑定对应样本页。候选默认不采纳，用户审核并保存后规则默认关闭；只由 App 固定执行器处理，不接受 AI 生成的 JavaScript、CSS、正则或 XPath，也不改变 crawler、下载或正文提取。动态广告无法保证拦截。
 
 试点样本页 `https://www.chinatnt.net/book/23319/12022949.html` 仅用于试点，不是授权、已验证结论或通用规则证据；不得仅凭该 URL 推断广告规则，也不得为 chinatnt 编写站点硬编码规则。
 

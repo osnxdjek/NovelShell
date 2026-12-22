@@ -21,18 +21,22 @@ public final class AnalysisHistoryStoreTest {
             check(rows.get(0).profileJson.isEmpty(), "pending record has no fake result");
 
             String generated = "{\"schema_version\":2,\"site\":{\"name\":\"示例站\"}}";
+            String candidates = "{\"resource_candidates\":[{\"url\":\"https://cdn.example/ad.js\"}]}";
             store.saveProfile("a", generated);
+            store.saveAdCandidates("a", candidates);
             store.saveDraft("a", "{\"edited\":true}");
             store.saveInput(entry("a", "示例站", "<chapter>原始用户HTML</chapter>", ""));
             AnalysisHistoryStore.Entry restored = store.find("a");
             check(restored != null && "示例站".equals(restored.name), "same-input reanalysis keeps identity");
             check(generated.equals(restored.profileJson), "reanalysis input update preserves parsed JSON");
+            check(restored.adCandidatesJson.isEmpty(), "starting a new analysis clears prior one-run candidate evidence");
             check("{\"edited\":true}".equals(restored.draftJson), "review draft retained");
 
             store.saveInput(entry("a", "变更站名", "变更 HTML", ""));
             AnalysisHistoryStore.Entry changed = store.find("a");
             check(changed != null && "变更站名".equals(changed.name), "changed input is saved");
             check(changed.profileJson.isEmpty() && changed.draftJson.isEmpty(), "changed input cannot be paired with stale JSON");
+            check(changed.adCandidatesJson.isEmpty(), "changed input drops stale candidate evidence");
 
             store.saveInput(entry("sample", "自动取样", "", ""));
             store.saveSamples("sample", "<chapter>自动获取</chapter>", "<catalog>自动获取</catalog>");

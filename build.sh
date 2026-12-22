@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODE="${1:-build}"
-VERSION_NAME="${NOVELSHELL_VERSION_NAME:-1.4.0}"
-VERSION_CODE="${NOVELSHELL_VERSION_CODE:-13}"
+VERSION_NAME="${NOVELSHELL_VERSION_NAME:-1.5.0}"
+VERSION_CODE="${NOVELSHELL_VERSION_CODE:-14}"
 SDK_ROOT="${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}"
 ANDROID_JAR="$SDK_ROOT/platforms/android-23/android.jar"
 BUILD_TOOLS="$SDK_ROOT/build-tools/29.0.3"
@@ -82,8 +82,10 @@ if [[ "$MODE" == "test" ]]; then
            "$ROOT/app/src/main/java/com/shu9999/reader/AnalysisHistoryStore.java" \
            "$ROOT/app/src/main/java/com/shu9999/reader/ApiConfigHistoryStore.java" \
            "$ROOT/app/src/main/java/com/shu9999/reader/SiteOriginRegistry.java" \
-        "$ROOT/app/src/main/java/com/shu9999/reader/AiAdRulePolicy.java" \
-        "$ROOT/app/src/main/java/com/shu9999/reader/AiAdRuleStore.java" \
+         "$ROOT/app/src/main/java/com/shu9999/reader/AiAdRulePolicy.java" \
+          "$ROOT/app/src/main/java/com/shu9999/reader/RenderedResourceEvidence.java" \
+          "$ROOT/app/src/main/java/com/shu9999/reader/RenderedResourceCaptureSession.java" \
+         "$ROOT/app/src/main/java/com/shu9999/reader/AiAdRuleStore.java" \
         "$ROOT/app/src/main/java/com/shu9999/reader/SourceName.java" \
            "$ROOT/tests/html-engine/HtmlEngineTest.java" \
          "$ROOT/tests/ProfileDownloadTaskTest.java" \
@@ -93,8 +95,10 @@ if [[ "$MODE" == "test" ]]; then
            "$ROOT/tests/ApiConfigHistoryStoreTest.java" \
            "$ROOT/tests/SiteProfileValidatorTest.java" \
            "$ROOT/tests/SiteOriginRegistryTest.java" \
-        "$ROOT/tests/AiAdRulePolicyTest.java" \
-        "$ROOT/tests/AiAdRuleStoreTest.java" \
+         "$ROOT/tests/AiAdRulePolicyTest.java" \
+          "$ROOT/tests/RenderedResourceEvidenceTest.java" \
+          "$ROOT/tests/RenderedResourceCaptureSessionTest.java" \
+         "$ROOT/tests/AiAdRuleStoreTest.java" \
         "$ROOT/tests/SourceNameTest.java"
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.HtmlEngineTest
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.ProfileDownloadTaskTest
@@ -104,8 +108,10 @@ if [[ "$MODE" == "test" ]]; then
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.ApiConfigHistoryStoreTest
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.SiteProfileValidatorTest
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.SiteOriginRegistryTest
-    java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.AiAdRulePolicyTest
-    java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.AiAdRuleStoreTest
+     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.AiAdRulePolicyTest
+    java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.RenderedResourceEvidenceTest
+    java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.RenderedResourceCaptureSessionTest
+     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.AiAdRuleStoreTest
     java -cp "$TEST_CLASS_DIR:$JSOUP_JAR:$JSON_JAR" com.shu9999.reader.SourceNameTest
     exit 0
 fi
